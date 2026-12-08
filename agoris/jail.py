@@ -235,7 +235,7 @@ def _ro_bind(source: str, target_path: str, jail_root: str, note: List[str]) -> 
     note.append(f"{source} -> {target_path} (nur lesbar)")
 
 
-def _install_minimal_runtime(jail_root: str, events: List[str]) -> List[str]:
+def _install_python_runtime(jail_root: str, events: List[str]) -> List[str]:
     """Baut eine *abgemagerte* Laufzeitumgebung: nur Python, sonst nichts.
 
     Das ist der entscheidende Unterschied zu einem Gefaengnis, in dem einfach
@@ -276,6 +276,102 @@ def _install_minimal_runtime(jail_root: str, events: List[str]) -> List[str]:
         "keine Shell, keine Standardprogramme"
     )
     return note
+
+
+def _install_node_runtime(jail_root: str, events: List[str]) -> List[str]:
+    """Baut eine Node.js-Laufzeitumgebung im Gefaengnis.
+
+    Der Worker selbst laft immer mit Python. Deshalb wird zuerst die
+    Python-Minimallaufzeit installiert und dann Node.js als zusatzliches
+    read-only Bind hinzugefuegt. Der Agent kann damit node-Skripte ausfuehren
+    (z. B. ueber benutzerdefinierte Agenten), hat aber keine Shell und keine
+    npm-Pakete im Kafig.
+
+    Fehlt node auf dem Wirt, wird das als Ereignis protokolliert - der Agent
+    kommt dann ohne Node-Interpreter aus (offene Angriffsflaeche vermieden:
+    lieber keine Runtime als eine halbe).
+    """
+    note: List[str] = []
+    # Zuerst die Python-Minimallaufzeit (der Worker braucht sie)
+    note += _install_python_runtime(jail_root, events)
+
+    # Dann Node.js als zusatzliches read-only Bind
+    node_binary = shutil.which("node")
+    if not node_binary:
+        events.append("Node.js-Binary nicht auf dem Wirt gefunden - Lauf ohne Node-Interpreter")
+        return note
+
+    target_node = os.path.join(jail_root, "usr", "bin", "node")
+    os.makedirs(os.path.dirname(target_node), exist_ok=True)
+    _ro_bind(node_binary, "/usr/bin/node", jail_root, note)
+    note.append(f"Node.js als read-only Bind: {node_binary} -> /usr/bin/node")
+
+    # Node braucht seine Bibliotheken - versuchen, die wichtigsten zu binden
+    for cand in ("/usr/lib/libnode.so", "/usr/lib/x86_64-linux-gnu/libnode.so", "/lib/x86_64-linux-gnu/libnode.so"):
+        if os.path.exists(cand):
+            _ro_bind(cand, cand, jail_root, note)
+            note.append(f"Node-Bibliothek eingebunden: {cand}")
+            break
+
+    events.append(
+        "Node.js-Laufzeit: Python + /usr/bin/node als read-only Bind - "
+        "keine Shell, keine npm-Pakete"
+    )
+    return note
+
+
+def _install_system_runtime(jail_root: str, read_only_mounts: List[str], events: List[str]) -> List[str]:
+    """Bindet das gesamte Wirt-/usr (und Architektur-Libs) read-only ein.
+
+    Das ist die bequemste, aber auch angreifbarste Option: der Agent sieht
+    fast alles, was der Wirt hat. Nur durch ro-Binds und chroot bleibt er
+    im Gefaengnis.
+    """
+    note: List[str] = []
+    for host_path in read_only_mounts:
+        if not os.path.exists(host_path):
+            events.append(f"{host_path} fehlt im Wirt - uebersprungen")
+            continue
+        _ro_bind(host_path, host_path, jail_root, note)
+        note.append(host_path)
+    multilib = multiarch_lib_dir()
+    if multilib:
+        _ro_bind(multilib, multilib, jail_root, note)
+        note.append(multilib)
+    loader = loader_path()
+    if loader:
+        _ro_bind(loader, loader, jail_root, note)
+        note.append(loader)
+    events.append(
+        "System-Laufzeit eingebunden (read-only): " + ", ".join(note) +
+        " - der Agent sieht das Wirt-/usr, aber kann es nicht schreiben"
+    )
+    return note
+
+
+def _install_runtime(
+    jail_root: str,
+    runtime_mode: Optional[str],
+    read_only_mounts: List[str],
+    events: List[str],
+) -> None:
+    """Installiert die gewuenschte Laufzeit im Gefaengnis.
+
+    Unterstuetzte Modi:
+      * "python" / "minimal" — nur Python-Interpreter + Stdlib (Standard)
+      * "node"               — Node.js-Binary als read-only Bind
+      * "system"             — ganzes /usr read-only eingebunden
+    """
+    mode = (runtime_mode or "python").replace("minimal", "python")
+    if mode == "python":
+        events += _install_python_runtime(jail_root, events)
+    elif mode == "node":
+        events += _install_node_runtime(jail_root, events)
+    elif mode == "system":
+        events += _install_system_runtime(jail_root, read_only_mounts, events)
+    else:
+        events.append(f"Unbekannter Laufzeit-Modus '{runtime_mode}' - falle auf 'python' zurueck")
+        events += _install_python_runtime(jail_root, events)
 
 
 def _build_minimal_etc(jail_root: str, events: List[str]) -> None:
@@ -357,22 +453,17 @@ def setup_filesystem(
     _mkdirs(jail_root, JAIL_LAYOUT)
 
     bound: List[str] = []
-    if (runtime_mode or "minimal") == "minimal":
-        bound += _install_minimal_runtime(jail_root, events)
-    else:
-        for host_path in read_only_mounts:
+    _install_runtime(jail_root, runtime_mode, list(read_only_mounts), events)
+    # Zusätzliche read-only Binds (z. B. package_copy -> /opt für den Worker)
+    if extra_binds:
+        for host_path, jail_path in extra_binds:
             if not os.path.exists(host_path):
-                events.append(f"{host_path} fehlt im Wirt - uebersprungen")
+                events.append(f"extra_bind Quelle fehlt: {host_path} - übersprungen")
                 continue
-            _ro_bind(host_path, host_path, jail_root, bound)
-            bound.append(host_path)
-        multilib = multiarch_lib_dir()
-        if multilib:
-            _ro_bind(multilib, multilib, jail_root, bound)
-        loader = loader_path()
-        if loader:
-            _ro_bind(loader, loader, jail_root, bound)
-        events.append("System-Laufzeit eingebunden (read-only) - minimales /etc bleibt erhalten")
+            target_in_jail = os.path.join(jail_root, jail_path.lstrip("/"))
+            os.makedirs(os.path.dirname(target_in_jail), exist_ok=True)
+            _ro_bind(host_path, jail_path, jail_root, bound)
+            bound.append(f"{host_path} -> {jail_path}")
     events.append("nur lesbar eingebunden: " + ", ".join(bound))
 
     _build_minimal_etc(jail_root, events)

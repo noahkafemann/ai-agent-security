@@ -32,6 +32,7 @@ from .audit import AuditLog
 from .policy import Policy
 from .proxy import PolicyProxy
 from .runtime.protocol import Channel
+from .signing import generate_channel_key, channel_key_hex
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKAGE_ROOT = os.path.join(PROJECT_ROOT, "agoris")
@@ -114,6 +115,11 @@ def run_agent(
     audit.record("run_start", actor="host", task=task, policy=policy.name, provider=provider, custom_agent=custom_agent_name)
     started = time.time()
 
+    # Kanal-Schlüssel für Agenten-Immunität: wird vom Wirt generiert und
+    # dem Agenten im Config-Objekt mitgegeben. Nur der aktuelle Lauf kennt ihn.
+    channel_key = generate_channel_key()
+    config["channel_key_hex"] = channel_key_hex(channel_key)
+
     # Zwei Pipes statt einer: eine je Richtung. Der Agent bekommt seine
     # Eingabe wirklich auf stdin - ein zweiter Kanal existiert nicht.
     host_to_agent_r, host_to_agent_w = os.pipe()
@@ -125,6 +131,7 @@ def run_agent(
         status = _child_agent(
             jail_root, policy, config, host_to_agent_r, agent_to_host_w, package_copy,
             socket_dir if proxy_active else None,
+            channel_key=channel_key,
         )
         os._exit(status)
 
@@ -133,11 +140,18 @@ def run_agent(
     os.close(agent_to_host_w)
     child_out = os.fdopen(agent_to_host_r, "r", encoding="utf-8")
     child_in = os.fdopen(host_to_agent_w, "w", encoding="utf-8")
-    channel = Channel(child_out, child_in)
+
+    # Der Config wird als spezielle erste Nachricht UNsigniert gesendet (kein _sig, keine Seq).
+    # Alle folgenden Nachrichten laufen über den signierten Channel ab Seq 0.
+    child_in.write(json.dumps(config, ensure_ascii=False) + "\n")
+    child_in.flush()
+
+    channel = Channel(child_out, child_in, signing_key=channel_key, verify_incoming=True)
+    channel._next_seq = 0
+    channel._expected_seq = 0
     wall_deadline = started + (wall_timeout or (policy.process["wall_seconds"] + 30))
 
     try:
-        channel.send(config)
         while True:
             if time.time() > wall_deadline:
                 audit.record("wall_timeout", actor="host", limit=wall_timeout)
@@ -348,6 +362,7 @@ def _child_agent(
     out_fd: int,
     package_copy: str,
     host_socket_dir: Optional[str] = None,
+    channel_key: Optional[bytes] = None,
 ) -> int:
     # Der Kanal des Agenten ist exakt stdin/stdout. stderr bleibt auf dem
     # Terminal - so sieht man Tracebacks auch bei einem abgestuerzten Lauf.
@@ -355,7 +370,7 @@ def _child_agent(
     os.dup2(out_fd, 1)
     child_out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     child_in = os.fdopen(0, "r", encoding="utf-8")
-    channel = Channel(child_in, child_out)
+    channel = Channel(child_in, child_out, signing_key=channel_key, verify_incoming=True)
     # Wichtig: Fuer den Aufbau braucht der Kindprozess den *Host*-Pfad des
     # Sockets, fuer den Agenten gehoert der *Jail*-Pfad in die Policy.
     # Vertauscht man beide, versucht das Gefaengnis seinen eigenen Pfad zu

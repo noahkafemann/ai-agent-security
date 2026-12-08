@@ -566,6 +566,128 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     return 0
 
 
+# --------------------------------------------------------------- policy diff
+def _policy_diff(a: Dict[str, Any], b: Dict[str, Any], pfad: str = "") -> List[str]:
+    """Rekursiver Vergleich zweier Policy-Dictionaries. Liefert Liste von
+    Änderungen als menschenlesbare Strings."""
+    diffs: List[str] = []
+    if isinstance(a, dict) and isinstance(b, dict):
+        alle_keys = sorted(set(a.keys()) | set(b.keys()))
+        for key in alle_keys:
+            child_pfad = f"{pfad}.{key}" if pfad else key
+            if key not in a:
+                diffs.append(f"  +{child_pfad}: {b[key]}")
+            elif key not in b:
+                diffs.append(f"  -{child_pfad}: {a[key]}")
+            else:
+                diffs += _policy_diff(a[key], b[key], child_pfad)
+    elif isinstance(a, list) and isinstance(b, list):
+        if a != b:
+            diffs.append(f"  ~{pfad}: liste geändert ({a} -> {b})")
+    elif a != b:
+        diffs.append(f"  ~{pfad}: {a} -> {b}")
+    return diffs
+
+
+def cmd_policy_diff(args: argparse.Namespace) -> int:
+    """Vergleicht zwei Policies und zeigt Unterschiede."""
+    try:
+        pa = Policy.load(args.policy_a)
+        pb = Policy.load(args.policy_b)
+    except (FileNotFoundError, ValueError) as exc:
+        print(style.error(f"Fehler: {exc}"), file=sys.stderr)
+        return 2
+    diffs = _policy_diff(pa.raw, pb.raw)
+    print(style.header(f"Policy-Diff: {args.policy_a} vs {args.policy_b}"))
+    if not diffs:
+        print(style.info("  Keine Unterschiede."))
+    else:
+        for zeile in diffs:
+            print(zeile)
+    return 0
+
+
+def cmd_policy_preview(args: argparse.Namespace) -> int:
+    """Zeigt eine Policy mit angewendeten Ergaenzungen (ohne zu speichern)."""
+    try:
+        basis = Policy.load(args.policy)
+    except (FileNotFoundError, ValueError) as exc:
+        print(style.error(f"Fehler: {exc}"), file=sys.stderr)
+        return 2
+    if args.file:
+        try:
+            with open(args.file, "r", encoding="utf-8") as fh:
+                ergaenzung = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            print(style.error(f"Ergaenzungsdatei nicht lesbar: {exc}"), file=sys.stderr)
+            return 2
+        try:
+            merged = Policy.from_dict(
+                _deep_merge(basis.raw, ergaenzung),
+                source=f"{basis.source} + {args.file}",
+            )
+        except ValueError as exc:
+            print(style.error(f"Ergaenzung abgelehnt: {exc}"), file=sys.stderr)
+            return 2
+    else:
+        merged = basis
+    print(style.header(f"Policy-Vorschau: {merged.name} v{merged.version}"))
+    if args.json:
+        print(json.dumps(merged.summary(), indent=2, ensure_ascii=False))
+    else:
+        print(style.info(f"  aus           {merged.source}"))
+        print(style.info(f"  Beschreibung  {merged.description or '-'}"))
+        print(f"    {style.bold('Netzwerk-Modus')}  {merged.network['mode']}")
+        print(f"    {style.bold('erlaubte Domains')} {merged.network['allowed_domains'] or '-'}")
+        print(f"    {style.bold('CPU-Sekunden')} {merged.process['cpu_seconds']}")
+        print(f"    {style.bold('Speicher MB')} {merged.process['memory_mb']}")
+        print(f"    {style.bold('Werkzeuge')} {', '.join(merged.tools['enabled'])}")
+        print(f"    {style.bold('Laufzeit')} {merged.system.get('jail_runtime', 'python')}")
+    return 0
+
+
+def cmd_policy_rollback(args: argparse.Namespace) -> int:
+    """Setzt eine Policy-Datei via Git auf eine ältere Version zurück."""
+    try:
+        policy = Policy.load(args.policy)
+    except (FileNotFoundError, ValueError) as exc:
+        print(style.error(f"Fehler: {exc}"), file=sys.stderr)
+        return 2
+    pfad = policy.source or ""
+    if not pfad or not os.path.exists(pfad):
+        print(style.error(f"Policy-Datei nicht gefunden: {pfad}"), file=sys.stderr)
+        return 2
+    import subprocess as _subprocess
+    # Prüfen, ob es ein Git-Repo ist
+    try:
+        _subprocess.run(
+            ["git", "rev-parse", "--is-inside-work-tree"],
+            capture_output=True, check=True, cwd=os.path.dirname(pfad),
+        )
+    except (_subprocess.CalledProcessError, FileNotFoundError):
+        print(style.error(f"Kein Git-Repository bei {pfad} - Rollback nicht möglich"), file=sys.stderr)
+        return 2
+    # Verfügbare Commits für die Datei anzeigen
+    try:
+        log = _subprocess.run(
+            ["git", "log", "--oneline", "-5", "--", pfad],
+            capture_output=True, text=True, check=True, cwd=os.path.dirname(pfad),
+        )
+    except _subprocess.CalledProcessError as exc:
+        print(style.error(f"Git-Log fehlgeschlagen: {exc.stderr}"), file=sys.stderr)
+        return 2
+    if not log.stdout.strip():
+        print(style.warning("Keine Commit-Historie für diese Policy-Datei."))
+        return 0
+    print(style.header(f"Rollback-Vorschau: {args.policy}"))
+    print(log.stdout)
+    print()
+    print(style.info(f"Zum Rollback ausführen:"))
+    print(style.info(f"  git checkout {args.revision or 'HEAD~1'} -- {pfad}"))
+    print(style.info(f"  python3 agoris.py show {args.policy}"))
+    return 0
+
+
 # ----------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agoris", description=BANNER)
@@ -623,6 +745,26 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("-c", "--code", help="Eigener Benchmark-Code als String")
     bench.add_argument("-v", "--verbose", action="store_true", help="Benchmark-Code anzeigen")
     bench.set_defaults(func=cmd_benchmark)
+
+    # ------------------------------------------------------------ policy
+    policy_cmd = sub.add_parser("policy", help="Policy-as-Code: Diff, Vorschau, Rollback")
+    policy_sub = policy_cmd.add_subparsers(dest="policy_command")
+
+    pd = policy_sub.add_parser("diff", help="Zwei Policies vergleichen")
+    pd.add_argument("policy_a", help="Erste Policy")
+    pd.add_argument("policy_b", help="Zweite Policy")
+    pd.set_defaults(func=cmd_policy_diff)
+
+    pp = policy_sub.add_parser("preview", help="Policy mit Ergaenzungen vorab anzeigen")
+    pp.add_argument("policy", help="Basis-Policy")
+    pp.add_argument("--file", "-f", help="Ergaenzungs-JSON (wie bei 'run -f')")
+    pp.add_argument("--json", action="store_true", help="Als JSON ausgeben")
+    pp.set_defaults(func=cmd_policy_preview)
+
+    pr = policy_sub.add_parser("rollback", help="Policy via Git auf ältere Version zurücksetzen")
+    pr.add_argument("policy", help="Policy-Name")
+    pr.add_argument("revision", nargs="?", default="HEAD~1", help="Git-Revision (Standard: HEAD~1)")
+    pr.set_defaults(func=cmd_policy_rollback)
 
     return parser
 
