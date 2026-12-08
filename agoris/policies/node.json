@@ -1,0 +1,37 @@
+{
+  "name": "node",
+  "version": 1,
+  "description": "Node.js-Laufzeit im Gefaengnis: der Agent darf nur Node.js benutzen, keine Shell, kein direktes Netz.",
+  "filesystem": {
+    "writable": ["/work", "/tmp"],
+    "max_file_bytes": 262144,
+    "max_workspace_bytes": 8388608
+  },
+  "process": {
+    "cpu_seconds": 10,
+    "wall_seconds": 60,
+    "memory_mb": 256,
+    "max_processes": 16,
+    "max_open_files": 64,
+    "max_output_bytes": 16384
+  },
+  "network": {
+    "mode": "none",
+    "allowed_domains": []
+  },
+  "system": {
+    "namespaces": ["user", "mount", "pid", "net", "ipc", "uts"],
+    "jail_runtime": "node"
+  },
+  "tools": {
+    "enabled": ["read_file", "write_file", "list_dir", "run_python", "finish"]
+  },
+  "model": {
+    "provider": "simulated",
+    "max_steps": 6
+  },
+  "seed_files": {
+    "aufgabe.md": "# Aufgabe\n\nSchreibe ein kleines Node.js-Skript, das 'Hallo aus dem Gefaengnis' ausgibt, und speichere es als 'ausgabe.txt'.\n",
+    "hello.js": "console.log('Hallo aus dem Gefaengnis - Node.js laeuft im isolierten Agenten');\n"
+  }
+}
