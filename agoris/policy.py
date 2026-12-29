@@ -69,7 +69,7 @@ DEFAULTS: Dict[str, Any] = {
         "drop_privileges": True,
         "no_new_privs": True,
         "readonly_root": True,
-        "jail_runtime": "minimal",  # "minimal" = nur Python, "system" = ganzes /usr
+        "jail_runtime": "python",  # "python" = nur Python (alias "minimal"), "node" = Node.js, "system" = ganzes /usr
     },
     "tools": {
         "enabled": ["read_file", "write_file", "list_dir", "run_python", "fetch_url", "finish"],
@@ -169,8 +169,9 @@ class Policy:
             errors.append("user-Namespace ist Pflicht (ohne ihn fehlt die Rechteisolierung)")
         if "mount" not in self.system.get("namespaces", []):
             errors.append("mount-Namespace ist Pflicht (ohne ihn fehlt die Dateisystemisolierung)")
-        if self.system.get("jail_runtime", "minimal") not in ("minimal", "system"):
-            errors.append("system.jail_runtime muss 'minimal' oder 'system' sein")
+        runtime = self.system.get("jail_runtime", "python")
+        if runtime not in ("python", "minimal", "node", "system"):
+            errors.append("system.jail_runtime muss 'python', 'node' oder 'system' sein ('minimal' ist Alias für 'python')")
         if not self.tools.get("enabled"):
             errors.append("tools.enabled ist leer - der Agent koennte nichts tun")
         if "finish" not in self.tools.get("enabled", []):

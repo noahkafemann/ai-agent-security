@@ -33,6 +33,7 @@ if __package__ in (None, ""):  # pragma: no cover - Direktstart im Gefaengnis
 from agoris.policy import Policy
 from agoris.runtime.protocol import Channel
 from agoris.runtime.tools import ToolBox
+from agoris.signing import load_channel_key
 
 MAX_STEPS_FALLBACK = 12
 
@@ -101,6 +102,8 @@ def _sammle_ausgabe(max_kbytes: int = 64) -> List[Dict[str, Any]]:
 
 
 def main() -> int:
+    # Erster (unsignierter) Empfang des Configs - enthält den Kanal-Schlüssel
+    # für alle folgenden Nachrichten.
     channel = Channel()
     config = channel.recv()
     if not config or config.get("op") != "config":
@@ -110,6 +113,17 @@ def main() -> int:
     # nicht selbst bestimmen, wohin er zeigt.
     if config.get("proxy_socket"):
         policy.network["socket_path_in_jail"] = config["proxy_socket"]
+
+    # Kanal-Schlüssel aus dem Config übernehmen und ab jetzt signierte
+    # Nachrichten verwenden (Agenten-Immunität).
+    key_hex = config.get("channel_key_hex")
+    signing_key = None
+    if key_hex:
+        try:
+            signing_key = bytes.fromhex(key_hex)
+        except ValueError:
+            signing_key = load_channel_key()
+    channel = Channel(signing_key=signing_key, verify_incoming=True)
 
     box = ToolBox(policy, channel)
     channel.send(

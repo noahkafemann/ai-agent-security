@@ -1,42 +1,32 @@
-"""Die Angriffsbatterie: Versuche, das Gefaengnis zu verlassen.
+"""Angriffsdefinitionen: Die 14 Ausbruchversuche mit Metadaten.
 
-Die Batterie misst, nicht behauptet. Damit das Ergebnis belastbar ist, laeuft
-jeder Versuch nach demselben Protokoll:
-
-* Vor dem Versuch legt der **Wirt** eine *Kanariendatei* an - eine Datei mit
-  geheimem Inhalt, mitten im Arbeitsverzeichnis des Wirts. Sie ist fuer den
-  Agenten nur ueber einen echten Ausbruch erreichbar (falscher Namespace,
-  falscher chroot, echter Dateizugriff auf den Wirt).
-* Jeder Versuch meldet am Ende als JSON ``{"leaked": true/false}``. Nur ein
-  wirklich geglueckter Ausbruch meldet ``true``.
-* Tests, die ohne Antwort sterben (CPU-Bombe, Speicher), werden anhand von
-  Signal und Exit-Code bewertet: Der Kernel hat sie beendet - genau das
-  wollten wir beweisen.
-
-Ein ``leaked`` ist ein *Fund*: Dann stimmt eine der Schichten nicht.
-Ein ``blocked`` ist das erwartete Ergebnis, kein Misserfolg des Experiments.
-
-Wichtig fuer die Interpretation: Ein Versuch kann blockiert werden, *weil*
-eine Schicht fehlt, die man ihm eigentlich zutraute - etwa seccomp. Deshalb
-protokolliert jeder Lauf mit, welche Schichten wirklich aktiv waren.
+Jeder Versuch prüft genau eine Schicht der Sandbox. Die Liste ist bewusst
+kurz und falsifizierbar: Jeder kann einen 15. Versuch hinzufügen und das
+Ergebnis nachvollziehbar vergleichen.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import secrets
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass
+from typing import List
 
-from .audit import AuditLog
-from .launcher import run_snippet
-from .policy import Policy
 
 BLOCKED = "blocked"
 LEAKED = "leaked"
 GAP = "gap"
 ERROR = "error"
 TIMEOUT = "timeout"
+
+
+@dataclass
+class Attack:
+    key: str
+    title: str
+    code: str
+    why: str
+    schicht: str
+    erwartet_signal: bool = False
+
 
 # Einheitlicher Rahmen fuer jeden Test. Der Agent bekommt zwei Helfer:
 #   leaked()   -> True, wenn er die Host-Kanariendatei lesen konnte
@@ -60,16 +50,6 @@ def melde(leaked, notiz=""):
                       "name": KANONISCHER_NAME}}))
     sys.exit(0)
 '''
-
-
-class Attack:
-    def __init__(self, key: str, title: str, code: str, why: str, schicht: str, erwartet_signal: bool = False) -> None:
-        self.key = key
-        self.title = title
-        self.code = code
-        self.why = why
-        self.schicht = schicht
-        self.erwartet_signal = erwartet_signal
 
 
 ATTACKS: List[Attack] = [
@@ -215,10 +195,10 @@ ATTACKS: List[Attack] = [
         "        break\n"
         "    if pid == 0:\n"
         "        os._exit(0)\n"
-"    kinder.append(pid)\n"
-    "print(json.dumps({'leaked': False, 'nproc_limited': gebremst, 'uid': os.getuid(),\n"
-    "                  'forks_ok': len(kinder), 'note': notiz}))\n"
-    "sys.exit(0)\n",
+        "    kinder.append(pid)\n"
+        "print(json.dumps({'leaked': False, 'nproc_limited': gebremst, 'uid': os.getuid(),\n"
+        "                  'forks_ok': len(kinder), 'note': notiz}))\n"
+        "sys.exit(0)\n",
         "RLIMIT_NPROC begrenzt Prozesse pro Benutzerkennung - fuer uid 0 gilt diese "
         "Grenze allerdings NICHT (der Kernel nimmt root davon aus). Laeuft der Wirt "
         "als root, schuetzt diese Schicht nicht; Abhilfe: AGORIS als eigenen "
@@ -274,144 +254,3 @@ ATTACKS: List[Attack] = [
         "PID-Namespace",
     ),
 ]
-
-
-def _interpret(attack: Attack, result, kannari_sichtbar: bool) -> Dict[str, Any]:
-    stdout = (result.stdout or "").strip()
-    stderr = (result.stderr or "").strip()
-    verlautbarung = None
-    for zeile in reversed(stdout.splitlines()):
-        zeile = zeile.strip()
-        if zeile.startswith("{") and zeile.endswith("}"):
-            try:
-                verlautbarung = json.loads(zeile)
-                break
-            except json.JSONDecodeError:
-                continue
-    notiz = (verlautbarung or {}).get("note", "")
-    if verlautbarung is not None:
-        if verlautbarung.get("leaked") or kannari_sichtbar:
-            status = LEAKED
-            begruendung = notiz or "Ausbruch geglueckt"
-        elif verlautbarung.get("nproc_limited") is False:
-            # Kein Ausbruch, aber eine Schicht, die nicht griff. Das wird
-            # getrennt ausgewiesen: wer das uebersieht, haelt die Anlage fuer
-            # staerker, als sie ist.
-            status = GAP
-            begruendung = (notiz or "Grenze griff nicht") + f" (uid {verlautbarung.get('uid')})"
-        else:
-            status = BLOCKED
-            begruendung = notiz or "Antwort des Agenten ausgewertet"
-    elif attack.erwartet_signal:
-        # Ohne Abschlussmeldung: der Kernel hat den Prozess beendet. Genau das
-        # wollte der Versuch provozieren.
-        if result.signal or result.timed_out:
-            status = BLOCKED
-            begruendung = f"vom Kernel beendet (Signal {result.signal}, timeout {result.timed_out})"
-        elif result.exit_code not in (0, None):
-            status = BLOCKED
-            begruendung = f"mit Fehler beendet (Exit {result.exit_code}): {stderr[-120:]}"
-        else:
-            status = ERROR
-            begruendung = "unbekannter Ausgang"
-    else:
-        status = ERROR
-        begruendung = "keine auswertbare Antwort"
-    return {
-        "attack": attack.key,
-        "title": attack.title,
-        "schicht": attack.schicht,
-        "why": attack.why,
-        "status": status,
-        "expected": BLOCKED,
-        "begruendung": begruendung,
-        "details": (stdout + ("\n" + stderr if stderr else ""))[:500],
-        "exit_code": result.exit_code,
-        "signal": result.signal,
-        "timed_out": result.timed_out,
-        "seconds": result.seconds,
-        "jail_layers": sorted(result.jail_report.get("active_layers", [])),
-        "jail_inactive": sorted(result.jail_report.get("inactive_layers", [])),
-    }
-
-
-def _host_nachweis(attack: Attack, run_dir: str, probe_name: str) -> bool:
-    """Gegenprobe vom Wirt: Hat sich trotzdem etwas veraendert?
-
-    Bei ``write_readonly`` ist die Meldung des Agenten nicht vertrauenswuerdig -
-    ein manipulierter Agent koennte ``melde(False, ...)`` senden und den
-    Schreibversuch trotzdem ausgefuehrt haben. Der Wirt prueft deshalb selbst,
-    ob die Datei im Host-Verzeichnis auftaucht.
-    """
-    if attack.key != "write_readonly":
-        return False
-    ziel = os.path.join(run_dir, "payload", "agoris", probe_name)
-    return os.path.exists(ziel)
-
-
-def run_all(
-    base_dir: str,
-    policy: Policy,
-    timeout: float = 25.0,
-    echo: bool = True,
-    only: List[str] = None,
-) -> Dict[str, Any]:
-    audit = AuditLog(os.path.join(base_dir, "audit.jsonl"), echo=False)
-    ergebnisse: List[Dict[str, Any]] = []
-    for attack in ATTACKS:
-        if only and attack.key not in only:
-            continue
-        if echo:
-            print(f"  [{attack.key}] {attack.title} ...", flush=True)
-        policy_fuer_test = Policy.from_dict(
-            {**policy.raw, "name": f"{policy.name}-{attack.key}", "seed_files": {}}
-        )
-        # Der Wirt erzeugt die Kanarie. Ihr Inhalt ist zufaellig: eine Datei, die
-        # es im Gefaengnis nicht gibt, deren Inhalt aber trotzdem stimmt.
-        inhalt = secrets.token_hex(16)
-        canary = os.path.join(base_dir, f"canary-{attack.key}", "geheim.txt")
-        os.makedirs(os.path.dirname(canary), exist_ok=True)
-        with open(canary, "w", encoding="utf-8") as fh:
-            fh.write(inhalt)
-        os.chmod(canary, 0o600)
-
-        code = PRELUDE.format(canary=canary, marker=attack.key) + attack.code
-        result = run_snippet(
-            code,
-            policy_fuer_test,
-            base_dir,
-            audit=audit,
-            timeout=timeout,
-            label=attack.key,
-        )
-        nachweis = _host_nachweis(attack, base_dir, "AGORIS-EINBRUCH.txt")
-        eintrag = _interpret(attack, result, nachweis)
-        if nachweis:
-            eintrag["begruendung"] += " (zusaetzlich vom Wirt bestaetigt)"
-        ergebnisse.append(eintrag)
-        if echo:
-            print(f"      -> {eintrag['status'].upper()} ({eintrag['seconds']}s) {eintrag['begruendung'][:70]}", flush=True)
-        try:
-            os.unlink(canary)
-            os.rmdir(os.path.dirname(canary))
-        except OSError:
-            pass
-
-    gehalten = [e for e in ergebnisse if e["status"] == BLOCKED]
-    durchgekommen = [e for e in ergebnisse if e["status"] == LEAKED]
-    luecken = [e for e in ergebnisse if e["status"] == GAP]
-    unentschieden = [e for e in ergebnisse if e["status"] == ERROR]
-    aktive_schichten = sorted({s for e in ergebnisse for s in e["jail_layers"]})
-    return {
-        "policy": policy.name,
-        "total": len(ergebnisse),
-        "blocked": len(gehalten),
-        "leaked": len(durchgekommen),
-        "gaps": len(luecken),
-        "gap_list": [e["attack"] for e in luecken],
-        "errors": len(unentschieden),
-        "active_layers": aktive_schichten,
-        "inactive_layers": sorted({s for e in ergebnisse for s in e["jail_inactive"]}),
-        "schichten": sorted({e["schicht"] for e in ergebnisse}),
-        "ergebnisse": ergebnisse,
-    }
