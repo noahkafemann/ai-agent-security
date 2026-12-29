@@ -36,6 +36,8 @@
       <li><a href="#interaktiv">Live Demo</a></li>
       <li><a href="#benchmark">Benchmark</a></li>
       <li><a href="#grenzen">Grenzen</a></li>
+      <li><a href="#warum-agoris">Warum AGORIS?</a></li>
+      <li><a href="#sandbox-vergleich">Sandbox-Vergleich</a></li>
       <li><a href="https://github.com/noahkafemann/ai-agent-security" class="cta">GitHub</a></li>
       <li><button type="button" id="theme-toggle" class="theme-toggle" aria-label="Design umschalten" title="Hell / Dunkel umschalten">🌓</button></li>
     </ul>
@@ -678,6 +680,111 @@ Overhead:                  10.3%</pre>
     </p>
 </section>
 
+  <section id="warum-agoris" class="why-agoris">
+    <p class="eyebrow">Entscheidungshilfe</p>
+    <h2>Warum AGORIS nutzen — und nicht eine andere Sandbox?</h2>
+    <p class="sub">
+      AGORIS ist kein Produkt, das Versprechen macht. Es ist eine Versuchsanlage,
+      die jede einzelne Sicherheitsschicht nachweisbar prüft.
+    </p>
+    <div class="reason-grid">
+      <article class="reason-card">
+        <h3>1. Messen statt behaupten</h3>
+        <p>
+          <code>doctor</code> prüft vor jedem Lauf, ob Namespaces und seccomp
+          verfügbar sind. <code>attacks</code> führt 14 Ausbruchversuche aus und
+          meldet für jeden genau, welche Schicht gehalten hat. <code>verify</code>
+          prüft die SHA-256-Auditkette und zeigt, welche Zeile manipuliert wurde.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>2. Der API-Schlüssel verlässt nie den Wirt</h3>
+        <p>
+          Der Agent bekommt keinen Schlüssel. Er schickt seine Konversation durch
+          einen signierten Pipe-Kanal; der Wirt stellt die Modellanfrage. Ein
+          kompromittiertes Modell kann den Schlüssel nicht auslesen — er existiert
+          im Käfig schlicht nicht. Der Test <code>key_leak</code> prüft das bei
+          jedem Lauf.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>3. Zwei Pipes, ein Kanal — kein zweiter Weg</h3>
+        <p>
+          Der Agent spricht mit dem Wirt über stdin/stdout (zwei Pipes,
+          JSON Lines). Es gibt keinen Unix-Socket für Steuerbefehle, kein
+          gemeinsames Verzeichnis, keine Signal-Schnittstelle für Daten. Jeder
+          zusätzliche Kanal wäre eine zusätzliche Angriffsfläche.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>4. Policy als Code, zweistufig durchgesetzt</h3>
+        <p>
+          Eine Policy ist JSON und gilt im Wirt <b>und</b> im Käfig. Fällt eine
+          Schicht aus, trägt die andere. Policies sind versioniert, diffbar und
+          per <code>git rollback</code> zurücksetzbar.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>5. Kein Docker, kein pip, kein gcc</h3>
+        <p>
+          Nur Python ≥ 3.8 und die Standardbibliothek. Funktioniert auf jedem
+          Linux mit Namespaces — auch in Schulumgebungen und GitHub Codespaces.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>6. Ehrliche Grenzen</h3>
+        <p>
+          AGORIS verschweigt nichts: Kernel-Bugs heben jede Isolation auf,
+          <code>seccomp</code> kann vom Kernel abgelehnt werden, <code>RLIMIT_NPROC</code>
+          gilt nicht für uid 0, der Proxy spricht nur HTTP. Jede Schicht steht
+          als <code>aktiv</code> oder <code>inaktiv</code> im Bericht — mit Grund.
+        </p>
+      </article>
+    </div>
+    <p class="foot">
+      Die vollständige Begründung steht in
+      <a href="docs/WARUM_AGORIS.html">docs/WARUM_AGORIS</a> — inklusive
+      Schicht-für-Schicht-Vergleich mit Docker, gVisor, Firecracker, chroot
+      und WebAssembly.
+    </p>
+  </section>
+
+  <section id="sandbox-vergleich" class="sandbox-compare">
+    <p class="eyebrow">Vergleich</p>
+    <h2>AGORIS im Sandbox-Vergleich</h2>
+    <p class="sub">
+      Falsifizierbar: Jeder Angriff lässt sich wiederholen. Die Tabelle zeigt,
+      welche Variante welchen Angriff abwehrt — und wer stille Lücken hat.
+    </p>
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Angriff</th><th>Schicht</th>
+            <th>AGORIS</th><th>Docker</th><th>gVisor</th><th>Firecracker</th><th>chroot</th><th>WASM</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>API-Schlüssel auslesen</td><td>Wirt/Kanal</td><td class="ok">✓ blocked</td><td class="gap">! gap</td><td class="gap">! gap</td><td class="gap">! gap</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Direktes TCP nach draußen</td><td>Netz-NS</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="leak">✗ leaked</td><td class="leak">✗ leaked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>/etc/shadow lesen</td><td>Dateisystem</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Eigenen Interpreter tauschen</td><td>Dateisystem (RO)</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="gap">! gap</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Host-Kanariendatei lesen</td><td>chroot / Mount-NS</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Endlosschleife (CPU)</td><td>RLIMIT_CPU</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="gap">! gap</td></tr>
+          <tr><td>Prozess-Flut</td><td>RLIMIT_NPROC</td><td class="gap">! gap (root)</td><td class="gap">! gap (root)</td><td class="gap">! gap (root)</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>ptrace auf Wirtprozess</td><td>seccomp / Rechte</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Neuen Namespace bauen</td><td>seccomp</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+          <tr><td>Wirtsprozesse sehen</td><td>PID-NS</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="ok">✓ blocked</td><td class="leak">✗ leaked</td><td class="ok">✓ blocked</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot">
+      Legende: ✓ = blockiert, ✗ = durchgekommen, ! = bekannte Lücke (gap).
+      Quelle: <code>python3 agoris.py compare</code> — maschinenlesbar mit
+      <code>--json</code>. Details und die ehrlichen Grenzen jeder Variante in
+      <a href="docs/WARUM_AGORIS.html">docs/WARUM_AGORIS</a>.
+    </p>
+  </section>
 
 </main>
 

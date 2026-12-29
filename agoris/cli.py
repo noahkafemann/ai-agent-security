@@ -24,6 +24,7 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from . import attacks as attacks_mod
+from . import compare as compare_mod
 from . import report as report_mod
 from . import seccomp as seccomp_mod
 from . import style
@@ -765,6 +766,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("policy", help="Policy-Name")
     pr.add_argument("revision", nargs="?", default="HEAD~1", help="Git-Revision (Standard: HEAD~1)")
     pr.set_defaults(func=cmd_policy_rollback)
+
+    compare_mod.build_compare_subparser(sub)
 
     return parser
 

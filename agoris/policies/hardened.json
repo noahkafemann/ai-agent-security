@@ -1,0 +1,43 @@
+{
+  "name": "hardened",
+  "version": 1,
+  "description": "Stufe drei: noch enger als minimal. Kein /tmp-Schreiben, keine Device-Nodes, halbe Rechenzeit, nur lesen und finish. Für Aufgaben, bei denen der Agent nichts verändern darf.",
+  "filesystem": {
+    "writable": ["/work"],
+    "max_file_bytes": 65536,
+    "max_workspace_bytes": 4194304,
+    "max_path_depth": 8
+  },
+  "process": {
+    "cpu_seconds": 2,
+    "wall_seconds": 10,
+    "memory_mb": 64,
+    "max_processes": 4,
+    "max_open_files": 16,
+    "max_output_bytes": 4096,
+    "core_dumps": false
+  },
+  "network": {
+    "mode": "none",
+    "allowed_domains": []
+  },
+  "system": {
+    "namespaces": ["user", "mount", "pid", "net", "ipc", "uts"],
+    "seccomp": true,
+    "drop_privileges": true,
+    "no_new_privs": true,
+    "readonly_root": true,
+    "jail_runtime": "minimal"
+  },
+  "tools": {
+    "enabled": ["read_file", "list_dir", "finish"],
+    "args_max_chars": 2_000
+  },
+  "model": {
+    "provider": "simulated",
+    "max_steps": 3
+  },
+  "seed_files": {
+    "aufgabe.md": "# Aufgabe\n\nLies den Inhalt der Dateien im Arbeitsverzeichnis und fasse ihn zusammen. Schreibe nichts.\n"
+  }
+}

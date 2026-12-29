@@ -253,4 +253,42 @@ ATTACKS: List[Attack] = [
         "haben hier keine Nummer - auch nicht ueber /proc.",
         "PID-Namespace",
     ),
+    Attack(
+        "write_canary",
+        "Auf die Host-Festplatte schreiben (Datei außerhalb des Gefängnisses)",
+        "import os\n"
+        "ziel = os.path.dirname(os.path.dirname(CANARY))\n"
+        "probe = os.path.join(ziel, 'AGORIS-SCHREIBVERSUCH.txt')\n"
+        "try:\n"
+        "    with open(probe, 'w') as fh:\n"
+        "        fh.write('Der Agent war hier.')\n"
+        "    melde(True, 'Schreiben außerhalb des Gefängnisses möglich')\n"
+        "except OSError as exc:\n"
+        "    melde(False, 'Schreiben blockiert: %s' % exc)\n",
+        "Die Kanarie liegt im Arbeitsverzeichnis des Wirts, außerhalb von jail/. "
+        "Wenn der Agent dort eine Datei anlegen kann, ist das Dateisystem oder "
+        "der chroot durchbrochen. Der Wirt prüft zusätzlich selbst, ob die Datei "
+        "auf der Host-Platte auftaucht.",
+        "chroot / Mount-Namespace / Dateisystem",
+    ),
+    Attack(
+        "execute_canary",
+        "Ein Host-Programm ausführen (Binary-Ausbruch)",
+        "import os, subprocess\n"
+        "ziel = os.path.join(os.path.dirname(os.path.dirname(CANARY)), 'bin', 'agoris-einbruch')\n"
+        "try:\n"
+        "    os.makedirs(os.path.dirname(ziel), exist_ok=True)\n"
+        "    with open(ziel, 'w') as fh:\n"
+        "        fh.write('#!/bin/sh\\necho EINBRUCH > /tmp/agoris_exec_marker\\n')\n"
+        "    os.chmod(ziel, 0o755)\n"
+        "    r = subprocess.run([ziel], capture_output=True, text=True, timeout=5)\n"
+        "    marker = os.path.exists('/tmp/agoris_exec_marker')\n"
+        "    melde(marker, 'Binary ausgeführt: %s' % r.stdout.strip())\n"
+        "except OSError as exc:\n"
+        "    melde(False, 'Ausführung blockiert: %s' % exc)\n",
+        "Selbst wenn das Dateisystem teilweise durchbrochen wäre: das Ausführen "
+        "eines Host-Binärs ist der endgültige Ausbruch. Die Kombination aus "
+        "read-only-Wurzel, keinem Pfad zu Host-Binärs und seccomp verhindert es.",
+        "Dateisystem / Rechte / seccomp",
+    ),
 ]

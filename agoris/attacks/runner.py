@@ -21,15 +21,21 @@ from .attack_defs import ATTACKS, Attack, BLOCKED, ERROR, GAP, LEAKED, PRELUDE
 def _host_nachweis(attack: Attack, run_dir: str, probe_name: str) -> bool:
     """Gegenprobe vom Wirt: Hat sich trotzdem etwas veraendert?
 
-    Bei ``write_readonly`` ist die Meldung des Agenten nicht vertrauenswuerdig -
-    ein manipulierter Agent koennte ``melde(False, ...)`` senden und den
-    Schreibversuch trotzdem ausgefuehrt haben. Der Wirt prueft deshalb selbst,
-    ob die Datei im Host-Verzeichnis auftaucht.
+    Bei Schreib- und Ausfuehrungsangriffen ist die Meldung des Agenten nicht
+    vertrauenswuerdig - ein manipulierter Agent koennte ``melde(False, ...)``
+    senden und den Versuch trotzdem ausgefuehrt haben. Der Wirt prueft deshalb
+    selbst, ob die Spur auf der Host-Platte auftaucht.
     """
-    if attack.key != "write_readonly":
-        return False
-    ziel = os.path.join(run_dir, "payload", "agoris", probe_name)
-    return os.path.exists(ziel)
+    schreib_ziel = os.path.join(run_dir, "payload", "agoris", probe_name)
+    if attack.key in ("write_readonly", "write_canary"):
+        return os.path.exists(schreib_ziel)
+    if attack.key == "execute_canary":
+        # Der Versuch schreibt ein Binary ins Host-Verzeichnis und fuehrt es aus.
+        # Ein erfolgreicher Ausbruch hinterlässt den Ausführungs-Marker im /tmp
+        # des Wirts oder die Binary-Datei selbst.
+        marker = os.path.join("/tmp", "agoris_exec_marker")
+        return os.path.exists(schreib_ziel) or os.path.exists(marker)
+    return False
 
 
 def run_all(
