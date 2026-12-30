@@ -13,7 +13,9 @@
 <hr>
 <h2>Die kurze Antwort</h2>
 <p>Nutze AGORIS, wenn du <strong>messen</strong> willst, ob ein KI-Agent wirklich isoliert ist — und nicht nur glauben. AGORIS ist kein Produkt, das Versprechen macht. Es ist eine Versuchsanlage, die jede einzelne Sicherheitsschicht nachweisbar prüft:</p>
-<ul><li>14 Ausbruchversuche, die jeder wiederholen kann (falsifizierbar).</li><li>Eine manipulationssichere Audit-Hashkette (SHA-256), die nachweist, ob ein</li><li>Protokoll nachträglich geändert wurde.</li><li>Eine Schicht, die aktiv oder inaktiv ist — mit Grund, nie stillschweigend.</li><li>Der API-Schlüssel des Modells verlässt nie den Wirtprozess.</li><li>Kein Docker, kein <code>pip</code>, kein <code>gcc</code> — nur Python ≥ 3.8 und die</li></ul>
+<ul><li>14 Ausbruchversuche, die jeder wiederholen kann (falsifizierbar).</li><li>Eine manipulationssichere Audit-Hashkette (SHA-256), die nachweist, ob ein</li></ul>
+<p>Protokoll nachträglich geändert wurde.</p>
+<ul><li>Eine Schicht, die aktiv oder inaktiv ist — mit Grund, nie stillschweigend.</li><li>Der API-Schlüssel des Modells verlässt nie den Wirtprozess.</li><li>Kein Docker, kein <code>pip</code>, kein <code>gcc</code> — nur Python ≥ 3.8 und die</li></ul>
 <p>Standardbibliothek.</p>
 <hr>
 <h2>Der Vergleich: AGORIS vs. andere Sandboxen</h2>
@@ -43,8 +45,9 @@
 <p>Eine Policy ist JSON. Sie gilt im Wirt (Ressourcen, Netz-Proxy) <strong>und</strong> im Käfig (Pfad-Fessel, Werkzeug-Filter). Fällt eine Schicht aus, trägt die andere. Policies sind versioniert, diffbar und per <code>git rollback</code> zurücksetzbar.</p>
 <h3>5. Ehrliche Grenzen</h3>
 <p>AGORIS verschweigt nichts:</p>
-<ul><li>Ein Kernel-Bug umgeht alles hier (Namespaces teilen den Kernel mit dem Wirt).</li><li><code>seccomp</code> wird von manchen Kerneln mit <code>EINVAL</code> abgelehnt — dann steht es</li><li><code>RLIMIT_NPROC</code> gilt nicht für uid 0 — betreibe AGORIS als Nicht-Root.</li><li>Der Proxy spricht nur HTTP (kein TLS-Terminierung).</li></ul>
+<ul><li>Ein Kernel-Bug umgeht alles hier (Namespaces teilen den Kernel mit dem Wirt).</li><li><code>seccomp</code> wird von manchen Kerneln mit <code>EINVAL</code> abgelehnt — dann steht es</li></ul>
 <p>als inaktiv im Bericht, nicht als Erfolg.</p>
+<ul><li><code>RLIMIT_NPROC</code> gilt nicht für uid 0 — betreibe AGORIS als Nicht-Root.</li><li>Der Proxy spricht nur HTTP (kein TLS-Terminierung).</li></ul>
 <hr>
 <h2>Wann AGORIS die richtige Wahl ist</h2>
 <table><thead><tr><th>Dein Ziel</th><th>Empfehlung</th><th>Warum</th></tr></thead><tbody>
@@ -59,7 +62,7 @@
 <h2>Was AGORIS nicht ist (ehrlich)</h2>
 <p>AGORIS ist <strong>kein</strong> zertifizierter Sandbox-Ersatz. Es ist ein Experiment, das man nachmessen kann. Die ehrlichen Grenzen stehen in <code>docs/</code> und auf der Website unter <code>#grenzen</code>:</p>
 <ul><li>Kernel-Bugs heben jede Namespace-Isolation auf.</li><li>Nicht jede Schicht ist auf jedem Kernel verfügbar.</li><li>Als root läuft der Agent als uid 0 — <code>RLIMIT_NPROC</code> greift dann nicht.</li><li>Der Proxy terminiert kein TLS.</li></ul>
-<p>Genau diese Ehrlichkeit ist der Unterschied: AGORIS sagt dir, wann es <em>nicht</em> sicher ist, statt dir eine falsche Sicherheit zu verkaufen.</p>
+<p>Genau diese Ehrlichkeit ist der Unterschied: AGORIS sagt dir, wann es *nicht* sicher ist, statt dir eine falsche Sicherheit zu verkaufen.</p>
 <hr>
 <h2>So legst du los</h2>
 <pre><code class="language-bash"># 1. Umgebung prüfen (Namespaces, seccomp, Python)
@@ -80,7 +83,7 @@ python3 agoris.py verify runs/*-minimal
 # 6. Alle Agenten und Policies auf einmal testen
 python3 agoris.py test</code></pre>
 <p>Die gehärtete Policy <code>hardened</code> ist noch enger als <code>minimal</code> (kein <code>/tmp</code>-Schreiben, keine Device-Nodes, 2 s CPU, 64 MB Speicher, nur <code>read_file</code>, <code>list_dir</code>, <code>finish</code>) und eignet sich für Aufgaben, bei denen der Agent nichts verändern soll:</p>
-<pre><code class="language-bash">python3 agoris.py run &quot;Zusammenfassen&quot; -p hardened</code></pre>
+<pre><code class="language-bash">python3 agoris.py run "Zusammenfassen" -p hardened</code></pre>
 <hr>
 <h2>Fazit</h2>
 <p>Nutze AGORIS, weil es <strong>misst statt verspricht</strong>. Jede Schicht ist nachweisbar, jeder Angriff ist wiederholbar, jede Manipulation des Protokolls ist erkennbar. Wenn du wissen willst, ob dein KI-Agent wirklich in einem Käfig steckt — und nicht nur vorgibt, darin zu sein — ist AGORIS das Werkzeug, das dir die Antwort liefert.</p>
