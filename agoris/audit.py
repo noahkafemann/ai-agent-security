@@ -15,6 +15,11 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, List, Optional
 
+try:  # post-quantum Signaturen (optional, nur wenn ein Schlüssel vorliegt)
+    from . import pqcrypto as pqcrypto_mod
+except ImportError:  # pragma: no cover - falls Modul nicht auffindbar
+    pqcrypto_mod = None
+
 GENESIS = "0" * 64
 
 
@@ -31,19 +36,29 @@ class AuditEntry:
     data: Dict[str, Any]
     prev: str
     digest: str
+    # Post-quantum Signatur (optional; alte Einträge ohne diese Felder bleiben
+    # abwärtskompatibel und werden nicht Teil der SHA-256-Hashkette).
+    pq_alg: Optional[str] = None
+    pq_key_id: Optional[str] = None
+    pq_pub: Optional[str] = None
+    pq_sig: Optional[str] = None
 
     def to_json(self) -> str:
-        return _canonical(
-            {
-                "seq": self.seq,
-                "ts": round(self.ts, 6),
-                "event": self.event,
-                "actor": self.actor,
-                "data": self.data,
-                "prev": self.prev,
-                "digest": self.digest,
-            }
-        )
+        payload: Dict[str, Any] = {
+            "seq": self.seq,
+            "ts": round(self.ts, 6),
+            "event": self.event,
+            "actor": self.actor,
+            "data": self.data,
+            "prev": self.prev,
+            "digest": self.digest,
+        }
+        if self.pq_sig is not None:
+            payload["pq_alg"] = self.pq_alg
+            payload["pq_key_id"] = self.pq_key_id
+            payload["pq_pub"] = self.pq_pub
+            payload["pq_sig"] = self.pq_sig
+        return _canonical(payload)
 
 
 @dataclass
@@ -53,6 +68,12 @@ class AuditLog:
     Der Hash laeuft ueber ``seq | ts | event | actor | data | prev`` und bindet
     damit Zeitstempel, Inhalt *und* Vorgaenger aneinander. Ein nachtraeglicher
     Eingriff in die Mitte der Kette wird beim Verifizieren sichtbar.
+
+    Wenn ``pq_paar`` angegeben ist, bekommt jeder neu geschriebene Eintrag
+    zusatzlich eine post-quantum Signatur (WOTS-SHA256). Das öffentliche
+    Schlüssellement wird mitprotokolliert, sodass die Verifikation ohne
+    Geheimdaten auskommt. Alte Einträge ohne PQ-Signatur bleiben unverändert
+    und abwärtskompatibel.
     """
 
     path: str
@@ -60,6 +81,7 @@ class AuditLog:
     _seq: int = 0
     _fh: Optional[Any] = field(default=None, repr=False)
     echo: bool = True
+    pq_paar: Optional[Any] = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         directory = os.path.dirname(os.path.abspath(self.path))
@@ -85,7 +107,23 @@ class AuditLog:
             {"seq": self._seq, "ts": round(ts, 6), "event": event, "actor": actor, "data": data}
         )
         digest = hashlib.sha256(f"{prev}:{body}".encode("utf-8")).hexdigest()
-        entry = AuditEntry(self._seq, ts, event, actor, data, prev, digest)
+        eintrag_dict: Dict[str, Any] = {
+            "seq": self._seq,
+            "ts": round(ts, 6),
+            "event": event,
+            "actor": actor,
+            "data": data,
+            "prev": prev,
+            "digest": digest,
+        }
+        # Post-quantum Signatur über den Eintragsinhalt (ohne die PQ-Felder selbst).
+        if self.pq_paar is not None and pqcrypto_mod is not None:
+            sig_felder = pqcrypto_mod.eintrag_signieren(self.pq_paar, eintrag_dict)
+            eintrag_dict["pq_alg"] = sig_felder["pq_alg"]
+            eintrag_dict["pq_key_id"] = sig_felder["pq_key_id"]
+            eintrag_dict["pq_pub"] = sig_felder["pq_pub"]
+            eintrag_dict["pq_sig"] = sig_felder["pq_sig"]
+        entry = AuditEntry(**eintrag_dict)
         assert self._fh is not None
         self._fh.write(entry.to_json() + "\n")
         self._fh.flush()
@@ -107,11 +145,22 @@ class AuditLog:
             return []
         return entries
 
-    def verify(self) -> Dict[str, Any]:
-        """Prueft die Kette. Liefert einen kurzen Befund fuer Bericht/Website."""
+    def verify(self, pq: bool = False) -> Dict[str, Any]:
+        """Prueft die Kette.
+
+        Args:
+            pq: Wenn True, werden zusätzlich die post-quantum Signaturen
+                geprüft. Einträge ohne PQ-Signatur erzeugen eine Warnung,
+                brechen die Prüfung aber nicht ab (abwärtskompatibel).
+
+        Liefert einen kurzen Befund für Bericht/Website.
+        """
         prev = GENESIS
         problems: List[str] = []
+        pq_problems: List[str] = []
+        pq_warnings: List[str] = []
         count = 0
+        pq_signed = 0
         for entry in self.read_all():
             body = _canonical(
                 {
@@ -129,12 +178,50 @@ class AuditLog:
                 problems.append(f"#{entry.seq}: prev-Verweis inkonsistent")
             prev = entry.digest
             count += 1
-        return {
+
+            if pq:
+                if entry.pq_sig is None or entry.pq_pub is None:
+                    pq_warnings.append(f"#{entry.seq}: keine PQ-Signatur (vor PQ erstellt)")
+                else:
+                    pq_signed += 1
+                    eintrag = {
+                        "seq": entry.seq,
+                        "ts": entry.ts,
+                        "event": entry.event,
+                        "actor": entry.actor,
+                        "data": entry.data,
+                        "prev": entry.prev,
+                        "digest": entry.digest,
+                        "pq_alg": entry.pq_alg,
+                        "pq_key_id": entry.pq_key_id,
+                        "pq_pub": entry.pq_pub,
+                        "pq_sig": entry.pq_sig,
+                    }
+                    gueltig, meldung = pqcrypto_mod.eintrag_verifizieren(eintrag)
+                    if not gueltig:
+                        pq_problems.append(f"#{entry.seq}: {meldung}")
+        ergebnis: Dict[str, Any] = {
             "entries": count,
             "valid": not problems,
             "problems": problems,
             "head": prev,
         }
+        if pq:
+            ergebnis.update(
+                {
+                    "pq_valid": not pq_problems,
+                    "pq_problems": pq_problems,
+                    "pq_warnings": pq_warnings,
+                    "pq_entries_signed": pq_signed,
+                    "pq_entries_total": count,
+                }
+            )
+        return ergebnis
+
+    def verify_pq(self) -> Dict[str, Any]:
+        """Komplexe PQ-Verifikation als eigenständiger Aufruf."""
+        return self.verify(pq=True)
+
 
     def close(self) -> None:
         if self._fh is not None:

@@ -44,6 +44,7 @@ def run_all(
     timeout: float = 25.0,
     echo: bool = True,
     only: List[str] = None,
+    pq_paar: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """Fuehrt die komplette Angriffsbatterie aus.
 
@@ -57,7 +58,7 @@ def run_all(
     Returns:
         Dict mit zusammengefassten Ergebnissen und Einzelergebnissen.
     """
-    audit = AuditLog(os.path.join(base_dir, "audit.jsonl"), echo=False)
+    audit = AuditLog(os.path.join(base_dir, "audit.jsonl"), echo=False, pq_paar=pq_paar)
     ergebnisse: List[Dict[str, Any]] = []
     for attack in ATTACKS:
         if only and attack.key not in only:

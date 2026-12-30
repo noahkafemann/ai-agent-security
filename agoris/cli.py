@@ -24,11 +24,13 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from . import attacks as attacks_mod
+from . import autotune as autotune_mod
 from . import anomaly as anomaly_mod
 from . import compare as compare_mod
 from . import health as health_mod
 from . import honeypot as honeypot_mod
 from . import notifications as notifications_mod
+from . import pqcrypto as pqcrypto_mod
 from . import profiling as profiling_mod
 from . import policy_version as policy_version_mod
 from . import replay as replay_mod
@@ -44,6 +46,22 @@ from .policy import Policy, _deep_merge
 
 RESULTS_DIR = "runs"
 BANNER = "AGORIS - sichere Umgebung fuer unzuverlaessige KI-Agenten"
+
+PQ_SECRET_FILE = "pqkey_secret.json"
+PQ_PUBLIC_FILE = "pqkey_public.json"
+
+
+def _lade_pq_paar() -> Optional[Any]:
+    """Lädt das geheime PQ-Schlüsselpaar (für Signieren neuer Audit-Einträge).
+
+    Gibt None zurück, wenn kein Schlüsselpaar vorhanden ist – dann wird
+    ohne PQ-Signatur aufgezeichnet (abwärtskompatibel).
+    """
+    pfad = os.path.join(os.getcwd(), PQ_SECRET_FILE)
+    if pqcrypto_mod is None:
+        return None
+    paar = pqcrypto_mod.schlüsselpaar_laden(pfad)
+    return paar
 
 
 # --------------------------------------------------------------------- doctor
@@ -233,7 +251,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(style.info(f"Agent    {args.agent}"))
     print(style.dim_text("-" * 64))
 
-    audit = AuditLog(os.path.join(run_dir, "audit.jsonl"), echo=True)
+    paar = _lade_pq_paar()
+    audit = AuditLog(os.path.join(run_dir, "audit.jsonl"), echo=True, pq_paar=paar)
     result = run_agent(
         aufgabe,
         policy,
@@ -400,6 +419,7 @@ def cmd_attacks(args: argparse.Namespace) -> int:
         policy,
         timeout=args.timeout,
         only=args.only.split(",") if args.only else None,
+        pq_paar=_lade_pq_paar(),
     )
     print(style.dim_text("-" * 64))
     for eintrag in daten["ergebnisse"]:
@@ -481,7 +501,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             continue
         log = AuditLog(pfad, echo=False)
         eintraege = log.read_all()
-        ergebnis = log.verify()
+        ergebnis = log.verify(pq=getattr(args, "pq", False))
         log.close()
         if ergebnis.get("valid"):
             print(
@@ -489,6 +509,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
                 f"{style.info(str(ergebnis.get('entries', 0)))} geprueft, keine Probleme"
             )
             print(f"     Kopf: {style.info(str(ergebnis.get('head', '-')))}")
+            if getattr(args, "pq", False):
+                pq_signed = ergebnis.get("pq_entries_signed", 0)
+                pq_total = ergebnis.get("pq_entries_total", 0)
+                pq_warn = ergebnis.get("pq_warnings", [])
+                if ergebnis.get("pq_valid"):
+                    print(f"     PQ-Signaturen: {style.success('gültig')} ({pq_signed}/{pq_total} Einträge signiert)")
+                else:
+                    print(style.error(f"     PQ-Signaturen: UNGÜLTIG ({pq_signed}/{pq_total} signiert)"))
+                    for problem in ergebnis.get("pq_problems", []):
+                        print(f"       {problem}", file=sys.stderr)
+                if pq_warn:
+                    print(style.warning(f"     Hinweis: {len(pq_warn)} Eintrag(e) ohne PQ-Signatur (alte Logs, vor PQ erstellt)"))
         else:
             print(style.error(f"FEHL {pfad}: {len(eintraege)} Eintraege gelesen, Kette gebrochen"), file=sys.stderr)
             for problem in ergebnis.get("problems", []):
@@ -699,6 +731,48 @@ def cmd_policy_rollback(args: argparse.Namespace) -> int:
 
 
 # ----------------------------------------------------------------------- main
+def cmd_pq_key(args: argparse.Namespace) -> int:
+    """Verwaltet das post-quantum Schlüsselpaar (WOTS-SHA256)."""
+    secret_pfad = os.path.join(os.getcwd(), PQ_SECRET_FILE)
+    public_pfad = os.path.join(os.getcwd(), PQ_PUBLIC_FILE)
+
+    if args.command == "generate":
+        if pqcrypto_mod is None:
+            print(style.error("pqcrypto-Modul nicht verfügbar."), file=sys.stderr)
+            return 2
+        paar = pqcrypto_mod.schlüsselpaar_erzeugen()
+        pqcrypto_mod.schlüsselpaar_speichern(paar, secret_pfad, public_pfad)
+        print(style.header("Post-quantum Schlüsselpaar erzeugt"))
+        print(f"  Geheimer Schlüssel: {style.info(secret_pfad)}")
+        print(f"  Öffentlicher Schlüssel: {style.info(public_pfad)}")
+        print(f"  Algorithmus:        {style.info(paar.algorithm)}")
+        print(f"  Öffentliche Identität: {style.info(paar.public_commitment_b64[:16])}…")
+        print(
+            style.warning("Hinweis: Der geheime Schlüssel darf nicht veröffentlicht werden. "
+                          "Er wird benötigt, um neue Audit-Einträge zu signieren.")
+        )
+        return 0
+
+    if args.command == "status":
+        vorhanden = os.path.exists(secret_pfad) and os.path.exists(public_pfad)
+        print(style.header("Post-quantum Schlüsselstatus"))
+        print(f"  Geheimer Schlüssel:  {'vorhanden' if os.path.exists(secret_pfad) else 'FEHLT'}  {secret_pfad}")
+        print(f"  Öffentlicher Schlüssel: {'vorhanden' if os.path.exists(public_pfad) else 'FEHLT'}  {public_pfad}")
+        if vorhanden and pqcrypto_mod is not None:
+            paar = pqcrypto_mod.schlüsselpaar_laden(secret_pfad)
+            if paar:
+                print(f"  Algorithmus:         {paar.algorithm}")
+                print(f"  Erstellt:            {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(paar.erstellt))}")
+        elif vorhanden:
+            print(style.warning("Schlüsseldatei konnte nicht gelesen werden."))
+        else:
+            print(style.info("Erzeugen mit: python3 agoris.py pq-key generate"))
+        return 0
+
+    print(style.error(f"Unbekannter pq-key Befehl: {args.command}"), file=sys.stderr)
+    return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agoris", description=BANNER)
     parser.set_defaults(func=start_cmd)
@@ -746,6 +820,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pruef = sub.add_parser("verify", help="Audit-Hashkette pruefen (mehrere Pfade moeglich)")
     pruef.add_argument("run_dir", nargs="+", help="Laufordner oder audit.jsonl")
+    pruef.add_argument("--pq", action="store_true", help="Zusätzlich die post-quantum Signaturkette prüfen")
     pruef.set_defaults(func=cmd_verify)
 
     bench = sub.add_parser("benchmark", help="Sandbox-Performance messen (Overhead nativ vs. Sandbox)")
@@ -825,6 +900,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     # ------------------------------------------------------------ policy-version
     policy_version_mod.build_policy_version_subparser(sub)
+
+    # ------------------------------------------------------------ autotune
+    at = sub.add_parser("autotune", help="Adversarial Auto-Tuning: Sandbox aus Angriffen härten")
+    at.add_argument("--status", action="store_true", help="Aktuellen Härtegrad und letzte Änderungen zeigen")
+    at.add_argument("--tune", action="store_true", help="Einen Tuning-Zyklus durchführen")
+    at.add_argument("-p", "--policy", default="minimal", help="Basis-Policy für den Tuning-Zyklus (Standard: minimal)")
+    at.add_argument("--run", help="Ordner eines vorherigen Laufs (enthält angriffe.json oder audit.jsonl)")
+    at.add_argument("-i", "--iterations", type=int, default=3, help="Benchmark-Wiederholungen für die Overhead-Messung (Standard: 3)")
+    at.set_defaults(func=autotune_mod.cmd_autotune)
+
+    # ------------------------------------------------------------ pq-key
+    pqk = sub.add_parser("pq-key", help="Post-quantum Schlüsselpaar für Audit-Einträge verwalten")
+    pqk.add_argument("command", choices=("generate", "status"), help="generate: neues Schlüsselpaar, status: anzeigen ob vorhanden")
+    pqk.set_defaults(func=cmd_pq_key)
 
     return parser
 
