@@ -1054,8 +1054,6 @@ Firecracker oder gVisor die stärkere Wahl; für Lehre, Forschung und
 reproduzierbare Sicherheitsnachweise ist AGORIS das Werkzeug, das dir die
 Antwort liefert.
 
-Die ausführliche Begründung steht in [`docs/WARUM_AGORIS.md`](docs/WARUM_AGORIS.md).
-
 ## Weitere Dokumentation
 
 - [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) — Schichten im Detail, Fehler beim Bauen
