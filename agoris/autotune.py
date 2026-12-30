@@ -22,12 +22,11 @@ Eine Tuning-Regel darf die Sandbox nicht unbrauchbar machen:
 
 Gleichzeitig wird der Performance-Overhead gemessen: wird eine weitere
 Verschärfung die Sandbox wahrscheinlich unbrauchbar machen (z. B. weil
-cpu_seconds zu knapp wird), bricht der Tuning-Zyklus ab und meldet das.
+cpu_seconds zu knapp wird), wird ein niedrigerer Härtegrad gewählt.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import time
@@ -35,8 +34,8 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import attacks as attacks_mod
-from .audit import AuditLog, GENESIS
-from .policy import DEFAULTS, Policy
+from .audit import AuditLog
+from .policy import Policy
 from .launcher import run_benchmark
 
 # ------------------------------------------------------------------- Pfade
@@ -97,6 +96,9 @@ LEVEL_NETWORK_MODE: Dict[int, Optional[str]] = {
     2: "none",
     3: "none",
 }
+
+# Overhead-Obergrenze pro Härtegrad (Prozent). Darüber wird zurückgestuft.
+OVERHEAD_LIMIT = 50.0
 
 
 @dataclass
@@ -212,7 +214,6 @@ def _ziel_prozess(limit_cfg: Dict[str, Any], basis: Dict[str, Any]) -> Dict[str,
     mem = basis.get("memory_mb", 256)
     proc = basis.get("max_processes", 64)
     files = basis.get("max_open_files", 128)
-    fsize = basis.get("max_file_bytes", 1_048_576)
 
     if "cpu_seconds" in limit_cfg:
         ziel["cpu_seconds"] = _clamp(limit_cfg["cpu_seconds"], MIN_CPU_SECONDS)
@@ -257,7 +258,7 @@ class Autotuner:
         self.log_path = os.path.join(state_dir, "audit.jsonl")
         self.level = 0
         self.history: List[Dict[str, Any]] = []
-        self._os_pfad_check: Optional[str] = None
+        self._overhead_cache: Dict[int, float] = {}
         self._laden()
 
     # -------------------------------------------------------------- Zustand
@@ -328,10 +329,24 @@ class Autotuner:
     def misse_overhead(self, policy: Policy, iterations: int = 3) -> float:
         """Misst den Sandbox-Overhead (nativ vs. Sandbox) in Prozent.
 
-        Gibt -1 zurück, wenn der Benchmark nicht durchführbar ist (z. B. keine
-        Namespaces/Root). In dem Fall wird ein heuristischer Schätzwert
-        zurückgegeben, der an der Härte der Policy ausgerichtet ist.
+        Ergebnisse pro Policy-Fingerabdruck werden gecacht, denn der Benchmark
+        wird während eines Tuning-Zyklus mehrmals aufgerufen (einmal pro
+        Kandidaten-Härtegrad).
         """
+        cache_key = hash(
+            json.dumps(
+                {
+                    "process": policy.process,
+                    "system": policy.system,
+                    "network": policy.network,
+                    "filesystem": policy.filesystem,
+                },
+                sort_keys=True,
+            )
+        )
+        if cache_key in self._overhead_cache:
+            return self._overhead_cache[cache_key]
+
         try:
             result = run_benchmark(
                 "import time, math\nstart=time.time()\nx=0.0\n"
@@ -343,10 +358,18 @@ class Autotuner:
                 warmup=1,
             )
             if result.native_time > 0:
-                return result.overhead_percent
+                overhead = result.overhead_percent
+            else:
+                overhead = self._heuristischer_overhead(policy)
         except Exception:
-            pass
-        # Heuristischer Schätzwert: mehr aktive Schichten = mehr Overhead.
+            overhead = self._heuristischer_overhead(policy)
+
+        self._overhead_cache[cache_key] = overhead
+        return overhead
+
+    def _heuristischer_overhead(self, policy: Policy) -> float:
+        """Heuristischer Schätzwert, wenn der Benchmark nicht durchführbar ist
+        (z. B. keine Namespaces/Root). Skaliert mit der Härte der Policy."""
         schichten = 0
         if policy.system.get("seccomp"):
             schichten += 10
@@ -389,7 +412,14 @@ class Autotuner:
         # --- Prozess-Limits (RLIMIT) ---
         basis_proc = basis.process
         ziel_proc = _ziel_prozess(zone_cfg, basis_proc)
-        for key in ("cpu_seconds", "memory_mb", "max_processes", "max_open_files", "max_file_bytes", "wall_seconds"):
+        for key in (
+            "cpu_seconds",
+            "memory_mb",
+            "max_processes",
+            "max_open_files",
+            "max_file_bytes",
+            "wall_seconds",
+        ):
             alter = basis_proc.get(key)
             neuer = ziel_proc.get(key)
             aendere(f"process.{key}", alter, neuer, f"{zone_name}: RLIMIT {key} angepasst", f"rlimit-{key}")
@@ -412,7 +442,13 @@ class Autotuner:
             # Bei 'none' sind erlaubte Domains irrelevant, leeren wir zur Klarheit.
             if ziel_mode == "none" and basis.network.get("allowed_domains"):
                 alter_domains = list(basis.network.get("allowed_domains", []))
-                aendere("network.allowed_domains", alter_domains, [], "netz.mode=none: erlaubte Domains entfernt", "network-allowed_domains")
+                aendere(
+                    "network.allowed_domains",
+                    alter_domains,
+                    [],
+                    "netz.mode=none: erlaubte Domains entfernt",
+                    "network-allowed_domains",
+                )
 
         # --- System: seccomp / Rechte bei höheren Härtegraden erzwingen ---
         if level >= 2:
@@ -472,24 +508,24 @@ class Autotuner:
         ziel_level = max(self.level, int(analyse["empfohlener_level"]))
         ziel_level = min(ziel_level, 3)
 
-        # --- Ziel-Policy bauen ---
-        tuned_policy, decisions = self._baue_ziel_policy(policy, ziel_level, analyse)
+        # --- Ziel-Policy bauen und Overhead prüfen ---
+        # Overhead pro Level einmal messen (gecacht), um teure Benchmarks zu vermeiden.
+        overhead_by_level: Dict[int, float] = {}
+        for lv in range(ziel_level, -1, -1):
+            lv_policy, _ = self._baue_ziel_policy(policy, lv, analyse)
+            overhead_by_level[lv] = self.misse_overhead(lv_policy, iterations=iterations)
 
-        # --- Overhead messen und ggf. zurückbauen (Sicherheit vs. Geschwindigkeit) ---
-        overhead = self.misse_overhead(tuned_policy, iterations=iterations)
+        # Höchsten Level wählen, dessen Overhead unter der Grenze bleibt.
         gebremst = False
-        if overhead > 50.0 and ziel_level > 0:
-            # Zu teuer: einen Grad zurück, solange Overhead > 50%.
-            for niederer in range(ziel_level - 1, -1, -1):
-                nieder_policy, nieder_decisions = self._baue_ziel_policy(policy, niederer, analyse)
-                nieder_overhead = self.misse_overhead(nieder_policy, iterations=iterations)
-                if nieder_overhead <= 50.0 or niederer == 0:
-                    tuned_policy = nieder_policy
-                    decisions = nieder_decisions
-                    overhead = nieder_overhead
-                    ziel_level = niederer
+        for lv in range(ziel_level, -1, -1):
+            if overhead_by_level[lv] <= OVERHEAD_LIMIT or lv == 0:
+                if lv < ziel_level:
                     gebremst = True
-                    break
+                ziel_level = lv
+                break
+
+        tuned_policy, decisions = self._baue_ziel_policy(policy, ziel_level, analyse)
+        overhead = overhead_by_level[ziel_level]
 
         geaendert = any(d.angewandt for d in decisions)
 
@@ -561,7 +597,7 @@ class Autotuner:
                             if ergebnisse:
                                 return ergebnisse
                         else:
-                            # audit.jsonl: nach 'attack_*' Events suchen.
+                            # audit.jsonl: nach attack-bezogenen Events suchen.
                             ergebnisse = self._ergebnisse_aus_audit(pfad)
                             if ergebnisse:
                                 return ergebnisse
