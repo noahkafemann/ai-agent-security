@@ -949,6 +949,7 @@ gegen `docs/*.md` und schlägt fehl — mit dem Text, der weiterhilft.
 | `python3 agoris.py attacks` | Ausbruchversuche ausführen |
 | `python3 agoris.py verify <lauf…>` | Audit-Hashkette prüfen, mehrere Pfade möglich |
 | `python3 agoris.py benchmark` | Sandbox-Performance messen (Overhead nativ vs. Sandbox) |
+| `python3 agoris.py compare` | AGORIS mit anderen Sandboxen (Docker, gVisor, Firecracker, chroot, WASM) vergleichen |
 
 ## Schnellstart
 
@@ -1032,10 +1033,34 @@ macOS, oder sie zeigen dir, wie du Codespaces nutzt.
 Details und Schritt-für-Schritt-Anleitung in
 [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
+## Warum AGORIS nutzen?
+
+AGORIS misst statt zu versprechen. Jede Sicherheitsschicht ist nachweisbar,
+jeder Angriff wiederholbar, jede Manipulation des Protokolls erkennbar.
+
+| Was AGORIS tut | Warum das wichtig ist |
+|---|---|
+| 14 falsifizierbare Ausbruchversuche (`attacks`) | Du siehst genau, welche Schicht welchen Angriff blockiert — und wo eine Lücke ist. |
+| SHA-256-Audit-Hashkette (`verify`) | Nachträgliches Verfälschen des Protokolls bricht die Kette — erkennbar und nachweisbar. |
+| `doctor` vor jedem Lauf | Schicht für Schicht: aktiv oder inaktiv, mit Grund. Keine stillschweigenden Lücken. |
+| API-Schlüssel bleibt im Wirt | Der Agent erreicht den Schlüssel gar nicht — der Test `key_leak` prüft das bei jedem Lauf. |
+| Policy als Code, zweistufig durchgesetzt | Regeln gelten im Wirt **und** im Käfig; fällt eine Schicht aus, trägt die andere. |
+| Kein Docker, kein `pip`, kein `gcc` | Nur Python ≥ 3.8 und die Standardbibliothek — auch in Schulumgebungen lauffähig. |
+| Ehrliche Grenzen | Kernel-Bugs, uid-0-NPROC-Lücke, kein TLS im Proxy — steht alles im Bericht, statt verschwiegen zu werden. |
+
+AGORIS ist kein zertifizierter Sandbox-Ersatz. Es ist eine Versuchsanlage,
+die man nachmessen kann. Für produktive Mehrmandanten-Isolation sind
+Firecracker oder gVisor die stärkere Wahl; für Lehre, Forschung und
+reproduzierbare Sicherheitsnachweise ist AGORIS das Werkzeug, das dir die
+Antwort liefert.
+
+Die ausführliche Begründung steht in [`docs/WARUM_AGORIS.md`](docs/WARUM_AGORIS.md).
+
 ## Weitere Dokumentation
 
 - [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) — Schichten im Detail, Fehler beim Bauen
 - [`docs/VERSUCHSPROTOKOLL.md`](docs/VERSUCHSPROTOKOLL.md) — Messaufbau, Messwerte, Einschränkungen
+- [`docs/WARUM_AGORIS.md`](docs/WARUM_AGORIS.md) — warum man AGORIS nutzen sollte, Vergleich mit anderen Sandboxen
 - [`docs/ANWENDUNG.md`](docs/ANWENDUNG.md) — eigene Policies, Werkzeuge, Auswertung
 - [`docs/INSTALLATION.md`](docs/INSTALLATION.md) — Installation auf Windows, macOS und Linux
 

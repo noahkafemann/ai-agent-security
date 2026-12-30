@@ -1330,6 +1330,45 @@ html[data-theme="hell"] .install-card {
   background: linear-gradient(180deg, var(--panel), rgba(238, 243, 249, 0.9));
 }
 
+/* -------------------------------------------------------- Warum AGORIS */
+.reason-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+  margin-bottom: 30px;
+}
+.reason-card {
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--cyan);
+  border-radius: 10px;
+  padding: 22px;
+  background: linear-gradient(180deg, var(--panel), rgba(8, 11, 19, 0.5));
+  transition: 0.18s ease;
+}
+.reason-card:hover {
+  border-left-color: var(--green);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px -16px rgba(53, 224, 232, 0.12);
+}
+.reason-card h3 {
+  margin: 0 0 10px;
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--cyan);
+}
+.reason-card p { color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+
+/* ------------------------------------------------------- Sandbox-Vergleich */
+.compare-wrap { overflow-x: auto; margin-bottom: 24px; }
+.compare-table { font-size: 13px; }
+.compare-table thead th { font-size: 11px; padding: 8px 10px; }
+.compare-table tbody td { padding: 10px 12px; }
+.compare-table td { text-align: center; }
+.compare-table td:first-child, .compare-table td:nth-child(2) { text-align: left; color: var(--text); }
+.compare-table td.ok { color: var(--green); }
+.compare-table td.gap { color: var(--amber); }
+.compare-table td.leak { color: var(--red); }
+
 @media (max-width: 900px) {
   .demo-grid { grid-template-columns: 1fr; }
 }
