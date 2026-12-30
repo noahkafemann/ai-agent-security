@@ -1105,6 +1105,100 @@ und macht Lücken sichtbar, bevor sie zum Problem werden.
 | `python3 agoris.py notify` | Webhook-Benachrichtigungen testen |
 | `python3 agoris.py health` | Sandbox-Gesundheitsprüfung |
 | `python3 agoris.py policy-version` | Policy-Versionierung via Git |
+| `python3 agoris.py autotune [--status|--tune]` | Adversarial Auto-Tuning: Sandbox aus Angriffen härten |
+| `python3 agoris.py pq-key [generate|status]` | Post-quantum Schlüsselpaar für Audit-Einträge |
+| `python3 agoris.py verify <lauf…> [--pq]` | Audit-Hashkette prüfen, optional mit PQ-Signaturen |
+
+## Adversarial Auto-Tuning: Die Sandbox lernt aus Angriffen
+
+`python3 agoris.py autotune` macht die Sandbox selbstoptimierend. Nach einem
+Angriffstest (oder Agentenlauf) analysiert AGORIS, welche Angriffe durchgekommen
+sind oder fast durchgekommen wären — und härten die Policy automatisch nach.
+
+### Wie es funktioniert
+
+1. **Analyse:** Die 14 Ausbruchversuche (`attacks`) werden ausgewertet. Jeder
+   `leaked`-Versuch (durchgekommen) und jede `gap`-Lücke (Schicht griff nicht)
+   erhöht den empfohlenen Härtegrad.
+2. **Härtegrad:** Es gibt vier Stufen (0 = unverändert, 1 = massiv, 2 = hart,
+   3 = paranoid). Je höher die Stufe, desto enger die RLIMITs (CPU, Speicher,
+   Prozesse), desto weniger Werkzeuge und desto restriktiver der Netz-Proxy.
+3. **Overhead-Balancierung:** Nach jeder Verschärfung wird der
+   Performance-Overhead gemessen. Wird die Sandbox zu langsam (> 50 %), wird
+   automatisch ein niedrigerer Härtegrad gewählt. Sicherheit wird nie auf
+   Kosten der Benutzbarkeit erkauft.
+4. **Harte Untergrenzen:** `cpu_seconds` fällt nie unter 2, `wall_seconds` nie
+   unter 5, `finish` bleibt immer aktiv, mindestens ein Lesen/Schreiben-Werkzeug
+   bleibt erhalten.
+5. **Protokoll:** Jede Änderung wird mit Begründung in ein separates
+   hashverkettetes Audit-Log (`runs/autotune/audit.jsonl`) geschrieben. Die
+   getunte Policy landet unter `agoris/policies/autotuned.json` und kann mit
+   `run -p autotuned` genutzt werden.
+
+### Befehle
+
+```bash
+# Aktuellen Härtegrad und letzte Änderungen anzeigen
+python3 agoris.py autotune --status
+
+# Einen Tuning-Zyklus durchführen (basierend auf der minimal-Policy)
+python3 agoris.py autotune --tune -p minimal
+
+# Tuning auf Basis eines bestehenden Laufs
+python3 agoris.py autotune --tune -p minimal --run runs/20261004-…-minimal
+
+# Getunte Policy nutzen
+python3 agoris.py run "Aufgabe" -p autotuned
+```
+
+---
+
+## Quantensichere Audit-Hashkette
+
+Die bestehende SHA-256-Hashkette (`audit.py`) bleibt bestehen und wird um einen
+post-quantum-kryptografischen Bestandteil ergänzt — ein vereinfachtes,
+hashbasiertes Einmalsignaturschema im Stil von Winternitz One-Time Signatures
+(WOTS-SHA256), rein mit der Python-Standbibliothek (`hashlib`, `secrets`).
+
+Warum das quantensicher ist: Die Sicherheit beruht auf der Einwegigkeit
+kryptografischer Hash-Funktionen. Quantencomputer beschleunigen die Suche nach
+Urbildern mit Grovers Algorithmus nur wurzelhaft. Mit 256-Bit-Hashes bleibt
+eine Sicherheit von etwa 128 Bit gegen Quantenangriffe erhalten — im Gegensatz
+zu Elliptic-Kurven- oder RSA-Signaturen, die durch Shors Algorithmus gebrochen
+werden.
+
+Jeder neue Audit-Eintrag bekommt eine eigene Einmal-Signatur (`pq_sig`,
+Base64-kodiert). Der öffentliche Schlüssel wird mitprotokolliert, sodass die
+Verifikation ohne Geheimdaten auskommt.
+
+### Abwärtskompatibilität
+
+Alte Logs ohne PQ-Signatur bleiben vollständig verifizierbar.
+`agoris verify` (ohne `--pq`) prüft nur die SHA-256-Kette wie bisher.
+`agoris verify --pq` prüft zusätzlich die PQ-Signaturen und warnt bei Einträgen
+vor PQ, bricht aber nicht ab.
+
+### Befehle
+
+```bash
+# Schlüsselpaar erzeugen (geheimer + öffentlicher Teil)
+python3 agoris.py pq-key generate
+
+# Status anzeigen
+python3 agoris.py pq-key status
+
+# Nur SHA-256-Kette prüfen (wie bisher)
+python3 agoris.py verify runs/<lauf>
+
+# Zusätzlich PQ-Signaturen prüfen
+python3 agoris.py verify runs/<lauf> --pq
+```
+
+Läufe mit PQ-Schlüsselpaar werden automatisch signiert — sowohl `run` als auch
+`attacks` verwenden das Schlüsselpaar, falls `pqkey_secret.json` im
+Arbeitsverzeichnis vorhanden ist.
+
+---
 
 ## Weitere Dokumentation
 

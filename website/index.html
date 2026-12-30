@@ -36,6 +36,7 @@
       <li><a href="#interaktiv">Live Demo</a></li>
       <li><a href="#benchmark">Benchmark</a></li>
       <li><a href="#grenzen">Grenzen</a></li>
+      <li><a href="#autotune-pq">Auto-Tuning + PQ</a></li>
       <li><a href="#warum-agoris">Warum AGORIS?</a></li>
       <li><a href="#sandbox-vergleich">Sandbox-Vergleich</a></li>
       <li><a href="https://github.com/noahkafemann/ai-agent-security" class="cta">GitHub</a></li>
@@ -679,6 +680,57 @@ Overhead:                  10.3%</pre>
       <code>inaktiv</code> — mit Grund.
     </p>
 </section>
+
+  <section id="autotune-pq" class="autotune-pq">
+    <p class="eyebrow">Selbstoptimierung & Quantensicherheit</p>
+    <h2>Auto-Tuning und post-quantum Audit-Signaturen</h2>
+    <div class="reason-grid">
+      <article class="reason-card">
+        <h3>1. Adversarial Auto-Tuning</h3>
+        <p>
+          <code>python3 agoris.py autotune --tune</code> wertet die
+          Angriffsbatterie aus und härten die Policy automatisch nach: RLIMITs
+          enger, Werkzeuge weniger, Netz restriktiver. Ein eingebauter
+          Overhead-Check verhindert, dass die Sandbox zu langsam wird — bei
+          mehr als 50 % Overhead wird automatisch ein niedrigerer Härtegrad
+          gewählt. Jede Änderung wird mit Begründung im Audit-Log
+          protokolliert.
+        </p>
+        <pre><span class="c-p">$</span> python3 agoris.py autotune --status
+Härtegrad:       2 (hart)
+Geändert:        ja
+Overhead:        12.4%</pre>
+      </article>
+      <article class="reason-card">
+        <h3>2. Quantensichere Audit-Hashkette</h3>
+        <p>
+          Die bestehende SHA-256-Hashkette bleibt bestehen. Zusätzlich bekommt
+          jeder Audit-Eintrag eine post-quantum Einmal-Signatur
+          (WOTS-SHA256, reine Standardbibliothek).
+          <code>python3 agoris.py verify --pq</code> prüft beide Ketten. Alte
+          Logs ohne PQ-Signatur bleiben verifizierbar und erzeugen nur eine
+          Warnung.
+        </p>
+        <pre><span class="c-p">$</span> python3 agoris.py pq-key generate
+<span class="c-p">$</span> python3 agoris.py verify runs/20261004-…-minimal --pq
+OK   runs/…/audit.jsonl: 12 Einträge geprüft, keine Probleme
+     PQ-Signaturen: gültig (12/12 Einträge signiert)</pre>
+      </article>
+      <article class="reason-card">
+        <h3>3. Vier Härtegrade</h3>
+        <ul>
+          <li><b>0 – unverändert:</b> Basis-Policy, keine Änderung.</li>
+          <li><b>1 – massiv:</b> milde RLIMIT-Verschärfung bei einzelnen Lücken.</li>
+          <li><b>2 – hart:</b> weniger Werkzeuge, Netz aus, seccomp erzwungen.</li>
+          <li><b>3 – paranoid:</b> minimale Werkzeuge, strenge RLIMITs (2 s CPU, 64 MB RAM).</li>
+        </ul>
+        <p class="sub">
+          Harte Untergrenzen schützen die Benutzbarkeit: cpu_seconds nie unter
+          2, wall_seconds nie unter 5, <code>finish</code> bleibt immer aktiv.
+        </p>
+      </article>
+    </div>
+  </section>
 
   <section id="warum-agoris" class="why-agoris">
     <p class="eyebrow">Entscheidungshilfe</p>
