@@ -24,8 +24,16 @@ import subprocess
 from typing import Any, Dict, List, Optional
 
 from . import attacks as attacks_mod
+from . import anomaly as anomaly_mod
 from . import compare as compare_mod
+from . import health as health_mod
+from . import honeypot as honeypot_mod
+from . import notifications as notifications_mod
+from . import profiling as profiling_mod
+from . import policy_version as policy_version_mod
+from . import replay as replay_mod
 from . import resilience as resilience_mod
+from . import templates as templates_mod
 from . import report as report_mod
 from . import seccomp as seccomp_mod
 from . import style
@@ -793,6 +801,30 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--format", "-f", choices=("json", "markdown"), default="json", help="Export-Format")
     ex.add_argument("--output", "-o", help="Zieldatei (Standard: stdout)")
     ex.set_defaults(func=resilience_mod.cmd_export)
+
+    # ------------------------------------------------------------ honeypot
+    honeypot_mod.build_honeypot_subparser(sub)
+
+    # ------------------------------------------------------------ profile
+    profiling_mod.build_profiling_subparser(sub)
+
+    # ------------------------------------------------------------ anomaly
+    anomaly_mod.build_anomaly_subparser(sub)
+
+    # ------------------------------------------------------------ replay
+    replay_mod.build_replay_subparser(sub)
+
+    # ------------------------------------------------------------ template
+    templates_mod.build_template_subparser(sub)
+
+    # ------------------------------------------------------------ notify
+    notifications_mod.build_notification_subparser(sub)
+
+    # ------------------------------------------------------------ health
+    health_mod.build_health_subparser(sub)
+
+    # ------------------------------------------------------------ policy-version
+    policy_version_mod.build_policy_version_subparser(sub)
 
     return parser
 

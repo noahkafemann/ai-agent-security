@@ -1066,11 +1066,45 @@ Antwort liefert.
 | `agoris chaos [policy]` | Deaktiviert zufällig einzelne Schichten (seccomp, chroot, RLIMIT, …) und wiederholt die Angriffe. Zeigt, welche Angriffe durchkommen würden, wenn eine Schicht ausfällt. |
 | `agoris resilience [policy]` | Listet für jede Schicht auf, welche Angriffe durchkommen würden, wenn diese Schicht ausfällt. Grundlage für fundierte Entscheidungen: Welche Schicht ist wirklich kritisch? |
 | `agoris export` | Kompletten Sandbox-Vergleich als JSON oder Markdown exportieren — für Audits, Berichte und Replizierbarkeit. |
+| `agoris honeypot` | Legt Köder-Dateien, -Prozesse und -Umgebungsvariablen an, die nur durch einen echten Sandbox-Ausbruch erreichbar wären. Jeder Zugriff wird sofort als kritisches Sicherheitsereignis protokolliert. |
+| `agoris profile` | Erfasst detaillierte CPU-, Speicher-, Datei- und Netzwerknutzung pro Lauf. Erfährt, welche Werkzeuge am teuersten sind. |
+| `agoris anomaly` | Erkennt ungewöhnliches Agentenverhalten: Pfad-Scans, schnelle Fehlerfolgen, Tool-Spikes. Erkennt Ausbruchsversuche, bevor ein Honeypot berührt wird. |
+| `agoris replay` | Spielt ein Audit-Log schrittweise wieder ab — mit originalen Zeitstempeln. Ermöglicht forensische Time-Travel-Analyse. |
+| `agoris template` | Verwaltet wiederverwendbare, teilbare Sandbox-Konfigurationen als JSON. Policies, Honeypots und Profiling-Einstellungen zwischen Projekten teilen. |
+| `agoris notify` | Sendet bei Sicherheitsereignissen (Honeypot-Treffer, Anomalien, Lauf abgeschlossen) Webhook-Benachrichtigungen an konfigurierte Endpunkte. |
+| `agoris health` | Prüft kontinuierlich die Sandbox-Infrastruktur: Namespaces, seccomp, Ressourcenlimits, Root-Status. Meldet Abweichungen sofort. |
+| `agoris policy-version` | Versioniert Policies via Git mit Diff, Rollback und Historie. Jede Änderung ist nachweisbar — für Audits und Replizierbarkeit. |
 
 Diese Features machen AGORIS zur einzigen Sandbox, die den Ausfall ihrer eigenen
 Sicherheitsschichten aktiv testet und dokumentiert. Andere Sandboxen gehen
 davon aus, dass ihre Schichten immer aktiv sind — AGORIS beweist das Gegenteil
 und macht Lücken sichtbar, bevor sie zum Problem werden.
+
+## Alle Befehle auf einen Blick
+
+| Befehl | Wozu |
+|---|---|
+| `python3 agoris.py doctor` | Umgebung und Fähigkeiten prüfen |
+| `python3 agoris.py policies` | Verfügbare Policies listen |
+| `python3 agoris.py show <name>` | Policy im Detail zeigen |
+| `python3 agoris.py run "…" -p <policy>` | Agentenlauf starten |
+| `python3 agoris.py test` | Sandbox gegen verschiedene Agenten testen |
+| `python3 agoris.py attacks` | 14 Ausbruchversuche ausführen |
+| `python3 agoris.py verify <lauf…>` | Audit-Hashkette prüfen |
+| `python3 agoris.py benchmark` | Sandbox-Performance messen |
+| `python3 agoris.py compare` | Sandbox-Vergleich (Docker, gVisor, Firecracker, chroot, WASM) |
+| `python3 agoris.py fingerprint <policy>` | SHA-256-Fingerabdruck einer Policy erzeugen |
+| `python3 agoris.py chaos [policy]` | Chaos-Test: Schichten zufällig deaktivieren |
+| `python3 agoris.py resilience [policy]` | Resilienz-Bericht pro Schicht |
+| `python3 agoris.py export` | Vergleich als JSON/Markdown exportieren |
+| `python3 agoris.py honeypot` | Honeypot/Canary-System zur Ausbruchserkennung |
+| `python3 agoris.py profile` | Ressourcen-Profiling pro Lauf |
+| `python3 agoris.py anomaly <lauf>` | Anomalie-Detektion im Audit-Log |
+| `python3 agoris.py replay <audit.jsonl>` | Audit-Log Time-Travel-Replay |
+| `python3 agoris.py template` | Sandbox-Templates verwalten |
+| `python3 agoris.py notify` | Webhook-Benachrichtigungen testen |
+| `python3 agoris.py health` | Sandbox-Gesundheitsprüfung |
+| `python3 agoris.py policy-version` | Policy-Versionierung via Git |
 
 ## Weitere Dokumentation
 
