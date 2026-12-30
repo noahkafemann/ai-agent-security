@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional
 
 from . import attacks as attacks_mod
 from . import compare as compare_mod
+from . import resilience as resilience_mod
 from . import report as report_mod
 from . import seccomp as seccomp_mod
 from . import style
@@ -768,6 +769,30 @@ def build_parser() -> argparse.ArgumentParser:
     pr.set_defaults(func=cmd_policy_rollback)
 
     compare_mod.build_compare_subparser(sub)
+
+    # ------------------------------------------------------------ fingerprint
+    fp = sub.add_parser("fingerprint", help="Kryptografischen Policy-Fingerabdruck erzeugen")
+    fp.add_argument("policy", help="Policy-Name")
+    fp.set_defaults(func=resilience_mod.cmd_fingerprint)
+
+    # ------------------------------------------------------------ chaos
+    ch = sub.add_parser("chaos", help="Chaos-Test: Schichten zufällig deaktivieren und Angriffe wiederholen")
+    ch.add_argument("policy", nargs="?", default="minimal", help="Policy-Name (Standard: minimal)")
+    ch.add_argument("--only", help="Nur diese Angriffe (kommagetrennt)")
+    ch.add_argument("--iterations", type=int, default=3, help="Anzahl Chaos-Iterationen (Standard: 3)")
+    ch.add_argument("--seed", type=int, help="Seed für reproduzierbare Tests")
+    ch.set_defaults(func=resilience_mod.cmd_chaos)
+
+    # ------------------------------------------------------------ resilience
+    rs = sub.add_parser("resilience", help="Resilienz-Bericht: Welche Angriffe kommen durch, wenn welche Schicht ausfällt")
+    rs.add_argument("policy", nargs="?", default="minimal", help="Policy-Name (Standard: minimal)")
+    rs.set_defaults(func=resilience_mod.cmd_resilience)
+
+    # ------------------------------------------------------------ export
+    ex = sub.add_parser("export", help="Sandbox-Vergleich exportieren (JSON oder Markdown)")
+    ex.add_argument("--format", "-f", choices=("json", "markdown"), default="json", help="Export-Format")
+    ex.add_argument("--output", "-o", help="Zieldatei (Standard: stdout)")
+    ex.set_defaults(func=resilience_mod.cmd_export)
 
     return parser
 

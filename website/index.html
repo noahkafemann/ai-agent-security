@@ -740,12 +740,44 @@ Overhead:                  10.3%</pre>
           als <code>aktiv</code> oder <code>inaktiv</code> im Bericht — mit Grund.
         </p>
       </article>
+      <article class="reason-card">
+        <h3>7. Sandbox-Fingerabdruck</h3>
+        <p>
+          <code>agoris fingerprint &lt;policy&gt;</code> erzeugt einen
+          kryptografischen SHA-256-Fingerabdruck jeder Policy-Konfiguration.
+          Damit lassen sich Sandbox-Setups über Rechner, Container und CI-Läufe
+          hinweg verifizieren, vergleichen und reproduzieren.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>8. Chaos-Testing</h3>
+        <p>
+          <code>agoris chaos</code> deaktiviert zufällig einzelne Schichten und
+          wiederholt die Angriffe. Das zeigt, welche Angriffe durchkommen würden,
+          wenn seccomp, chroot oder RLIMIT fehlen — die ehrliche Einschränkung,
+          die andere Sandboxen nicht offenlegen.
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>9. Resilienz-Bericht</h3>
+        <p>
+          <code>agoris resilience</code> listet für jede Schicht auf, welche
+          Angriffe durchkommen würden, wenn diese Schicht ausfällt. Das ist die
+          Grundlage für fundierte Entscheidungen: Welche Schicht ist wirklich
+          kritisch, welche ist nur Komfort?
+        </p>
+      </article>
+      <article class="reason-card">
+        <h3>10. Vergleichsexport</h3>
+        <p>
+          <code>agoris export</code> schreibt den kompletten Sandbox-Vergleich
+          als JSON oder Markdown — für Audits, Berichte und Replizierbarkeit.
+        </p>
+      </article>
     </div>
     <p class="foot">
       Die vollständige Begründung steht im Abschnitt „Warum AGORIS nutzen?"
-      im <a href="https://github.com/noahkafemann/ai-agent-security/blob/main/README.md">README</a> — inklusive
-      Schicht-für-Schicht-Vergleich mit Docker, gVisor, Firecracker, chroot
-      und WebAssembly.
+      im <a href="https://github.com/noahkafemann/ai-agent-security/blob/main/README.md">README</a>.
     </p>
   </section>
 
@@ -778,6 +810,18 @@ Overhead:                  10.3%</pre>
         </tbody>
       </table>
     </div>
+    <h3>AGORIS-exklusive Features (andere Sandboxen haben sie nicht)</h3>
+    <table class="compare-table">
+      <thead>
+        <tr><th>Feature</th><th>AGORIS</th><th>Docker</th><th>gVisor</th><th>Firecracker</th><th>chroot</th><th>WASM</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Sandbox-Fingerabdruck (SHA-256)</td><td class="ok">✓</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td></tr>
+        <tr><td>Chaos-Testing (Schicht-Ausfall-Simulation)</td><td class="ok">✓</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td></tr>
+        <tr><td>Resilienz-Bericht (pro Schicht)</td><td class="ok">✓</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td></tr>
+        <tr><td>Vergleichsexport (JSON/Markdown)</td><td class="ok">✓</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td><td class="leak">✗</td></tr>
+      </tbody>
+    </table>
     <p class="foot">
       Legende: ✓ = blockiert, ✗ = durchgekommen, ! = bekannte Lücke (gap).
       Quelle: <code>python3 agoris.py compare</code> — maschinenlesbar mit

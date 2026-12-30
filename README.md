@@ -950,6 +950,10 @@ gegen `docs/*.md` und schlägt fehl — mit dem Text, der weiterhilft.
 | `python3 agoris.py verify <lauf…>` | Audit-Hashkette prüfen, mehrere Pfade möglich |
 | `python3 agoris.py benchmark` | Sandbox-Performance messen (Overhead nativ vs. Sandbox) |
 | `python3 agoris.py compare` | AGORIS mit anderen Sandboxen (Docker, gVisor, Firecracker, chroot, WASM) vergleichen |
+| `python3 agoris.py fingerprint <policy>` | Kryptografischen SHA-256-Fingerabdruck einer Policy erzeugen |
+| `python3 agoris.py chaos [policy]` | Chaos-Test: Schichten zufällig deaktivieren und Angriffe wiederholen |
+| `python3 agoris.py resilience [policy]` | Resilienz-Bericht: Welche Angriffe kommen durch, wenn welche Schicht ausfällt |
+| `python3 agoris.py export [--format json|markdown]` | Sandbox-Vergleich als JSON oder Markdown exportieren |
 
 ## Schnellstart
 
@@ -1053,6 +1057,20 @@ die man nachmessen kann. Für produktive Mehrmandanten-Isolation sind
 Firecracker oder gVisor die stärkere Wahl; für Lehre, Forschung und
 reproduzierbare Sicherheitsnachweise ist AGORIS das Werkzeug, das dir die
 Antwort liefert.
+
+## Innovative Features, die andere Sandboxen nicht haben
+
+| Feature | Was es bringt |
+|---|---|
+| `agoris fingerprint <policy>` | SHA-256-Fingerabdruck jeder Policy-Konfiguration — Sandbox-Setups über Rechner, Container und CI-Läufe hinweg verifizieren und reproduzieren. |
+| `agoris chaos [policy]` | Deaktiviert zufällig einzelne Schichten (seccomp, chroot, RLIMIT, …) und wiederholt die Angriffe. Zeigt, welche Angriffe durchkommen würden, wenn eine Schicht ausfällt. |
+| `agoris resilience [policy]` | Listet für jede Schicht auf, welche Angriffe durchkommen würden, wenn diese Schicht ausfällt. Grundlage für fundierte Entscheidungen: Welche Schicht ist wirklich kritisch? |
+| `agoris export` | Kompletten Sandbox-Vergleich als JSON oder Markdown exportieren — für Audits, Berichte und Replizierbarkeit. |
+
+Diese Features machen AGORIS zur einzigen Sandbox, die den Ausfall ihrer eigenen
+Sicherheitsschichten aktiv testet und dokumentiert. Andere Sandboxen gehen
+davon aus, dass ihre Schichten immer aktiv sind — AGORIS beweist das Gegenteil
+und macht Lücken sichtbar, bevor sie zum Problem werden.
 
 ## Weitere Dokumentation
 
