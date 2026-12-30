@@ -1058,7 +1058,6 @@ Antwort liefert.
 
 - [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) — Schichten im Detail, Fehler beim Bauen
 - [`docs/VERSUCHSPROTOKOLL.md`](docs/VERSUCHSPROTOKOLL.md) — Messaufbau, Messwerte, Einschränkungen
-- [`docs/WARUM_AGORIS.md`](docs/WARUM_AGORIS.md) — warum man AGORIS nutzen sollte, Vergleich mit anderen Sandboxen
 - [`docs/ANWENDUNG.md`](docs/ANWENDUNG.md) — eigene Policies, Werkzeuge, Auswertung
 - [`docs/INSTALLATION.md`](docs/INSTALLATION.md) — Installation auf Windows, macOS und Linux
 
