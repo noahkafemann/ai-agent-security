@@ -65,7 +65,7 @@
     </p>
 <div class="cta-row">
       <a class="btn primary" href="#start">Loslegen</a>
-      <a class="btn" href="#nachweis">14 Ausbruchversuche</a>
+      <a class="btn" href="#nachweis">16 Ausbruchversuche</a>
       <a class="btn" href="#agenten">Agenten testen</a>
       <a class="btn" href="#custom-agenten">Eigene Agenten</a>
       <a class="btn" href="#interaktiv">Live-Demo</a>
@@ -88,7 +88,7 @@
   Filterprogramm    504 Bytes, 26 gesperrte Syscalls
   ptrace (101), mount (165), pivot_root (155), bpf (318) …
 <span class="c-p">$</span> python3 agoris.py attacks
-<span class="c-ok">gehalten 14/14  |  durchgekommen 0  |  Luecken 0</span></pre>
+<span class="c-ok">gehalten 16/16  |  durchgekommen 0  |  Luecken 0</span></pre>
       <dl class="legend">
         <dt>user · mount · pid · net</dt>
         <dd>Die vier <b>Sichtweisen</b>, in die der Agent eingesperrt wird: eigene
@@ -104,8 +104,8 @@
             Zeile sagt nur, dass die Liste gebaut wurde — ob der Kernel sie
             annimmt, steht weiter unten im Bericht.</dd>
 
-        <dt>gehalten 14/14</dt>
-        <dd>14 Versuche, aus dem Käfig auszubrechen. <b>Alle 14 sind
+        <dt>gehalten 16/16</dt>
+        <dd>16 Versuche, aus dem Käfig auszubrechen. <b>Alle 16 sind
             gescheitert.</b> <b>durchgekommen 0</b> ist das eigentliche Ergebnis
             — eine Zahl ungleich 0 wäre ein Loch in der Anlage.</dd>
       </dl>
@@ -186,7 +186,7 @@
 
   <section id="nachweis" class="results">
     <p class="eyebrow">Nachweis</p>
-    <h2>14 Ausbruchversuche. 14 gehalten.</h2>
+    <h2>16 Ausbruchversuche. 16 gehalten.</h2>
     <p class="sub">
       Jeder Versuch bekommt vom Wirt eine <b>Kanariendatei</b> mit geheimem
       Inhalt, die nur ein echter Ausbruch lesen kann. Ein geblockter Versuch
@@ -330,7 +330,7 @@ ALLE 9 TESTS BESTANDEN</pre>
       <li>
         <h3>Dem Gefängnis auf den Zahn fühlen</h3>
         <pre><span class="c-p">$</span> python3 agoris.py attacks</pre>
-        <p>14 Ausbruchversuche mit Messprotokoll. Ein <code>leaked</code> wäre ein echter Fund.</p>
+        <p>16 Ausbruchversuche mit Messprotokoll. Ein <code>leaked</code> wäre ein echter Fund.</p>
       </li>
       <li>
         <h3>Einen Agenten laufen lassen</h3>
@@ -746,7 +746,7 @@ OK   runs/…/audit.jsonl: 12 Einträge geprüft, keine Probleme
         <p>
           Andere Sandboxen sagen: „Wir isolieren." AGORIS beweist es: Vor jedem
           Lauf prüft <code>doctor</code>, ob dein Rechner Namespaces und seccomp
-          überhaupt kann. 14 Ausbruchversuche zeigen genau, welche Schicht
+          überhaupt kann. 16 Ausbruchversuche zeigen genau, welche Schicht
           gehalten hat — und wo eine Lücke ist. Eine SHA-256-Auditkette macht
           nachträgliches Verfälschen des Protokolls unmöglich.
         </p>

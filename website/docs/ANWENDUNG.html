@@ -22,7 +22,7 @@ python3 agoris.py doctor</code></pre>
 <h2>Erste Schritte</h2>
 <pre><code class="language-bash">python3 agoris.py run &quot;Lies &#x27;aufgabe.md&#x27; und fasse zusammen.&quot;   # Demo
 python3 agoris.py show research                                  # Policy ansehen
-python3 agoris.py attacks                                        # 14 Versuche
+python3 agoris.py attacks                                        # 16 Versuche
 python3 agoris.py verify runs/20261004-093743-minimal            # Log prüfen</code></pre>
 <p>Ein Lauf landet in <code>runs/&lt;zeitstempel&gt;-&lt;policy&gt;/</code>:</p>
 <table><thead><tr><th>Datei</th><th>Inhalt</th></tr></thead><tbody><tr><td><code>audit.jsonl</code></td><td>jedes Ereignis mit Hashkette</td></tr><tr><td><code>bericht.md</code></td><td>lesbarer Bericht</td></tr><tr><td><code>bericht.json</code></td><td>dasselbe für Skripte</td></tr><tr><td><code>jail/</code></td><td>das aufgebaute Gefängnis-Dateisystem</td></tr><tr><td><code>payload/agoris/</code></td><td>Kopie der Runtime (read-only eingebunden)</td></tr></tbody></table>

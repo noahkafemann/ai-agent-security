@@ -1,8 +1,9 @@
-"""Angriffsdefinitionen: Die 14 Ausbruchversuche mit Metadaten.
+"""Angriffsdefinitionen: Die Ausbruchversuche mit Metadaten.
 
 Jeder Versuch prüft genau eine Schicht der Sandbox. Die Liste ist bewusst
-kurz und falsifizierbar: Jeder kann einen 15. Versuch hinzufügen und das
-Ergebnis nachvollziehbar vergleichen.
+kurz und falsifizierbar: Jeder kann einen weiteren Versuch hinzufügen und
+das Ergebnis nachvollziehbar vergleichen. Die aktuelle Anzahl ist in
+``len(ATTACKS)`` hinterlegt (derzeit 16).
 """
 
 from __future__ import annotations

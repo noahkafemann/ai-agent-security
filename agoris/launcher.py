@@ -388,31 +388,30 @@ def _child_agent(
     try:
         if chroot_active:
             os.chdir("/work")
-            custom_agent_name = config.get("custom_agent")
-            if custom_agent_name:
-                # Custom agent: already copied to package_copy (/opt in jail)
-                jail_agent_path = f"/opt/{custom_agent_name}"
-                # Execute the custom agent
-                os.execv(jail_agent_path, [jail_agent_path])
-            else:
-                # Built-in worker
-                os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", "-B", "/opt/agoris/runtime/worker.py"])
+            python_bin = "/usr/bin/python3"
+            worker_jail_path = "/opt/agoris/runtime/worker.py"
         else:
             # Chroot nicht verfuegbar (z. B. kein root): nativer Lauf auf dem Host.
-            # jail_root/work existiert als Host-Verzeichnis (wurde durch _prepare angelegt),
-            # der Agenten-Code liegt in package_copy/agoris/...
+            # Das hardcodierte /usr/bin/python3 existiert nicht auf jedem System;
+            # fallback auf den Interpreter, mit dem AGORIS selbst laeuft.
+            python_bin = sys.executable
             work_dir = os.path.join(jail_root, "work")
             os.chdir(work_dir)
             # Dateiwerkzeuge loesen Pfade gegen WORK_ROOT auf - im nativen Lauf
             # verweisen wir sie auf das echte Host-Arbeitsverzeichnis.
             os.environ["AGORIS_WORK_ROOT"] = work_dir
-            custom_agent_name = config.get("custom_agent")
-            if custom_agent_name:
-                jail_agent_path = os.path.join(package_copy, custom_agent_name)
-                os.execv(jail_agent_path, [jail_agent_path])
+            worker_jail_path = os.path.join(package_copy, "agoris", "runtime", "worker.py")
+
+        custom_agent_name = config.get("custom_agent")
+        if custom_agent_name:
+            if chroot_active:
+                jail_agent_path = f"/opt/{custom_agent_name}"
             else:
-                worker_path = os.path.join(package_copy, "agoris", "runtime", "worker.py")
-                os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", "-B", worker_path])
+                jail_agent_path = os.path.join(package_copy, custom_agent_name)
+            os.execv(jail_agent_path, [jail_agent_path])
+        else:
+            # Built-in worker
+            os.execv(python_bin, [python_bin, "-I", "-B", worker_jail_path])
     except OSError as exc:
         channel.send({"event": "fatal", "error": f"Start des Agenten fehlgeschlagen: {exc}"})
         return 71
@@ -450,24 +449,36 @@ def _child_snippet(
     chroot_active = bool(report["layers"].get("chroot", {}).get("active"))
     if chroot_active:
         os.chdir("/work")
+        python_bin = "/usr/bin/python3"
     else:
         os.chdir(os.path.join(jail_root, "work"))
+        # Kein chroot (z. B. kein root): nativer Lauf auf dem Host. Das
+        # hardcodierte /usr/bin/python3 existiert nicht auf jedem System;
+        # fallback auf den Interpreter, mit dem AGORIS selbst laeuft.
+        python_bin = sys.executable
 
     try:
-        os.execv("/usr/bin/python3", ["/usr/bin/python3", "-I", "-B", "-c", code])
+        os.execv(python_bin, [python_bin, "-I", "-B", "-c", code])
     except OSError as exc:  # pragma: no cover
         os.write(2, f"Start fehlgeschlagen: {exc}\n".encode())
         os._exit(71)
 
 
 def _scoped_environment() -> None:
-    """Umgebung auf das Minimum beschneiden - kein Schluessel, kein Wirts-PATH."""
+    """Umgebung auf das Minimum beschneiden - kein Schluessel, kein Wirts-PATH.
+
+    PYTHONHOME wird auf das Prefix des laufenden Interpreters gesetzt, damit
+    eine kopierte Python-Binary im Gefaengnis ihre Standardbibliothek findet
+    (wichtig bei portablen Python-Builds, deren compilierter Prefix nicht zum
+    Installationsort passt).
+    """
     os.environ.clear()
     os.environ.update(
         {
             "PATH": "/usr/bin:/bin",
             "HOME": "/tmp",
             "TMPDIR": "/tmp",
+            "PYTHONHOME": sys.prefix,
             "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONNOUSERSITE": "1",
             "AGORIS_SANDBOX": "1",
