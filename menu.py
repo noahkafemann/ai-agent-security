@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Menü-Skript für AGORIS.
 
-Dieses Skript präsentiert ein einfaches Menü, um verschiedene AGORIS-Funktionen
-auszuführen. Es ermöglicht zudem das Ausführen einer benutzerdefinierten Python-
-Datei als Agenten in der Sandbox.
+Dieses Skript präsentiert ein visuell aufgewertetes Menü, um verschiedene
+AGORIS-Funktionen auszuführen. Es ermöglicht zudem das Ausführen einer
+benutzerdefinierten Python-Datei als Agenten in der Sandbox.
+
+Designziele:
+* Klare visuelle Gruppen (Sicherheit, Agenten, Prüfung, Werkzeuge)
+* Einprägsame Banner und Trenner
+* Statusanzeige (z. B. aktueller Autotune-Härtegrad)
+* Robuste Eingabe (EOF-safe)
 """
 
 import os
@@ -18,6 +24,7 @@ from agoris.policy import Policy
 from agoris.launcher import run_snippet
 from agoris.audit import AuditLog
 from agoris import style
+from agoris.autotune import Autotuner
 
 
 def frage(text, standard=""):
@@ -49,25 +56,57 @@ def policy_vorhanden(name):
 
 
 def print_banner():
+    """Zeigt den AGORIS-Banner mit aktuellem Autotune-Status."""
+    print()
     print(style.header(BANNER))
     print(style.dim_text("=" * len(BANNER)))
+
+    # Aktueller Autotune-Härtegrad als Statuszeile
+    try:
+        tuner = Autotuner()
+        st = tuner.status()
+        level = st["level"]
+        level_name = st["level_name"]
+        farbe = {0: style.info, 1: style.warning, 2: style.error, 3: style.error}.get(level, style.info)
+        print(
+            f"{style.section('Status')}  Autotune-Härtegrad: "
+            f"{farbe(f'{level} ({level_name})')}"
+        )
+    except Exception:
+        # Autotune-Status ist optional, darf das Menü nicht blockieren
+        pass
+
+    print()
     print(style.info("AGORIS Menü - Wähle eine Option:"))
     print()
 
 
 def show_menu():
-    print(style.info("1. ") + style.success("Umgebung überprüfen (doctor)"))
-    print(style.info("2. ") + style.success("Innenansicht des Gefängnisses zeigen (inspect)"))
-    print(style.info("3. ") + style.success("Verfügbare Policies anzeigen"))
-    print(style.info("4. ") + style.success("Policy im Detail zeigen"))
-    print(style.info("5. ") + style.success("Agentenlauf starten (run)"))
-    print(style.info("6. ") + style.success("Sandbox gegen verschiedene Agenten testen (test)"))
-    print(style.info("7. ") + style.success("Ausbruchversuche ausführen (attacks)"))
-    print(style.info("8. ") + style.success("Audit-Hashkette prüfen (verify)"))
-    print(style.info("9. ") + style.success("Sandbox-Performance messen (benchmark)"))
-    print(style.info("10. ") + style.success("Benutzerdefinierten Agenten ausführen (Python-Datei in Sandbox)"))
-    print(style.info("11. ") + style.success("Eigenen Agenten testen (lokaler Agent wie OpenCode/Bionic)"))
-    print(style.info("0. ") + style.error("Beenden"))
+    """Zeigt das gruppierte Hauptmenü."""
+    print(style.section("Sicherheit"))
+    print(style.menu_number(1) + style.menu_label("Umgebung überprüfen") + "   " + style.menu_desc("(doctor)"))
+    print(style.menu_number(2) + style.menu_label("Innenansicht des Gefängnisses") + "   " + style.menu_desc("(inspect)"))
+    print(style.menu_number(3) + style.menu_label("Ausbruchversuche ausführen") + "   " + style.menu_desc("(attacks)"))
+    print(style.menu_number(4) + style.menu_label("Audit-Hashkette prüfen") + "   " + style.menu_desc("(verify)"))
+    print(style.menu_number(5) + style.menu_label("Sandbox-Performance messen") + "   " + style.menu_desc("(benchmark)"))
+    print()
+
+    print(style.section("Agenten & Policies"))
+    print(style.menu_number(6) + style.menu_label("Verfügbare Policies anzeigen") + "   " + style.menu_desc("(policies)"))
+    print(style.menu_number(7) + style.menu_label("Policy im Detail zeigen") + "   " + style.menu_desc("(show)"))
+    print(style.menu_number(8) + style.menu_label("Agentenlauf starten") + "   " + style.menu_desc("(run)"))
+    print(style.menu_number(9) + style.menu_label("Sandbox gegen Agenten testen") + "   " + style.menu_desc("(test)"))
+    print(style.menu_number(10) + style.menu_label("Benutzerdefinierten Agenten ausführen") + "   " + style.menu_desc("(Python-Datei)"))
+    print(style.menu_number(11) + style.menu_label("Externen Agenten testen") + "   " + style.menu_desc("(OpenCode/Bionic/…)"))
+    print()
+
+    print(style.section("Auto-Tuning & Post-Quantum"))
+    print(style.menu_number(12) + style.menu_label("Autotune-Status anzeigen") + "   " + style.menu_desc("(autotune --status)"))
+    print(style.menu_number(13) + style.menu_label("Autotune-Zyklus starten") + "   " + style.menu_desc("(autotune --tune)"))
+    print(style.menu_number(14) + style.menu_label("PQ-Schlüsselpaar verwalten") + "   " + style.menu_desc("(pq-key generate/status)"))
+    print()
+
+    print(style.menu_number(0) + style.menu_label("Beenden"))
     print()
 
 
@@ -91,6 +130,8 @@ def run_command(cmd_args):
 
 def run_custom_agent():
     """Führt eine benutzerdefinierte Python-Datei als Snippet in der Sandbox aus."""
+    print(style.box("EIGENER AGENT IN DER SANDBOX", color=style.FG_BRIGHT_CYAN))
+    print()
     file_path = frage(style.info("Pfad zur Python-Datei eingeben: "))
     if not file_path:
         print(style.error("Kein Pfad angegeben."))
@@ -148,6 +189,8 @@ def run_custom_agent():
 
 def run_external_agent():
     """Führt einen externen Agenten (z.B. OpenCode, Bionic) in der Sandbox aus."""
+    print(style.box("EXTERNER AGENT IN DER SANDBOX", color=style.FG_BRIGHT_CYAN))
+    print()
     agent_path = frage(style.info("Pfad zum Agenten-Executable/Skript: "))
     if not agent_path:
         print(style.error("Kein Pfad angegeben."))
@@ -174,6 +217,7 @@ def main():
         print_banner()
         show_menu()
         choice = frage(style.info("Deine Wahl: "))
+        print()
         if choice == "0":
             print(style.success("Auf Wiedersehen!"))
             break
@@ -182,58 +226,51 @@ def main():
         elif choice == "2":
             run_command(["inspect"])
         elif choice == "3":
-            run_command(["policies"])
+            run_command(["attacks"])
         elif choice == "4":
+            run_dir = frage(style.info("Pfad zum Laufordner oder audit.jsonl: "))
+            if not run_dir:
+                print(style.warning("Kein Pfad angegeben."))
+                frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
+                continue
+            run_command(["verify", run_dir])
+        elif choice == "5":
+            run_command(["benchmark"])
+        elif choice == "6":
+            run_command(["policies"])
+        elif choice == "7":
             policy_name = frage(style.info("Policy name (default: minimal): "), "minimal")
             if policy_vorhanden(policy_name):
                 run_command(["show", policy_name])
-        elif choice == "5":
+        elif choice == "8":
             task = frage(style.info("Aufgabe (oder leer für Standard): "))
             if not task:
                 task = "Lies 'aufgabe.md' und loese die Aufgabe."
             policy = frage(style.info("Policy (default: minimal): "), "minimal")
             if not policy_vorhanden(policy):
+                frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
                 continue
             args = ["run", task, "-p", policy]
-            # Zusätzlich könnten wir task-file oder file unterstützen, aber fürs Menü halten wir es einfach
             run_command(args)
-        elif choice == "6":
+        elif choice == "9":
             provider = frage(style.info("Provider (default: simulated,echo): "), "simulated,echo")
             policy = frage(style.info("Policy (default: minimal,research): "), "minimal,research")
             run_command(["test", "--provider", provider, "--policy", policy])
-        elif choice == "7":
-            policy = frage(style.info("Policy (default: minimal): "), "minimal")
-            if not policy_vorhanden(policy):
-                continue
-            only = frage(style.info("Nur bestimmte Angriffe (kommagetrennt, optional): "))
-            args = ["attacks", "-p", policy]
-            if only:
-                args.extend(["--only", only])
-            run_command(args)
-        elif choice == "8":
-            run_dir = frage(style.info("Pfad zum Laufordner oder audit.jsonl: "))
-            if not run_dir:
-                print(style.warning("Kein Pfad angegeben."))
-                continue
-            run_command(["verify", run_dir])
-        elif choice == "9":
-            policy = frage(style.info("Policy (default: minimal): "), "minimal")
-            if not policy_vorhanden(policy):
-                continue
-            iterations = frage(style.info("Iterationen (default: 5): "), "5")
-            warmup = frage(style.info("Warmup (default: 1): "), "1")
-            code = frage(style.info("Benutzerdefinierter Benchmark-Code (optional): "))
-            args = ["benchmark", "-p", policy, "-i", iterations, "-w", warmup]
-            if code:
-                args.extend(["-c", code])
-            run_command(args)
         elif choice == "10":
             run_custom_agent()
         elif choice == "11":
             run_external_agent()
+        elif choice == "12":
+            run_command(["autotune", "--status"])
+        elif choice == "13":
+            run_command(["autotune", "--tune"])
+        elif choice == "14":
+            cmd = frage(style.info("Befehl (generate|status): "), "status")
+            run_command(["pq-key", cmd])
         else:
             print(style.warning("Ungültige Auswahl. Bitte erneut versuchen."))
         frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
+        print()
 
 
 if __name__ == "__main__":

@@ -197,6 +197,44 @@ def dim_text(text: str) -> str:
     return dim(text)
 
 
+def menu_number(n: int) -> str:
+    """Return a styled menu number."""
+    return colorize(f"  {n}", FG_BRIGHT_CYAN) + colorize("  ", BOLD)
+
+
+def menu_label(text: str) -> str:
+    """Return a styled menu label."""
+    return bright_white(text)
+
+
+def menu_desc(text: str) -> str:
+    """Return a styled menu description."""
+    return dim(text)
+
+
+def section(title: str) -> str:
+    """Return a section header for the menu."""
+    return bold(bright_magenta(f"▸ {title}"))
+
+
+def box(text: str, color: str = FG_BRIGHT_BLACK, width: int = 0) -> str:
+    """Return text inside a simple ASCII box."""
+    if width <= 0:
+        try:
+            import shutil
+            width = shutil.get_terminal_size((80, 20)).columns
+        except Exception:
+            width = 80
+    lines = text.split("\n")
+    inner = width - 4
+    out = [colorize("┌" + "─" * (width - 2) + "┐", color)]
+    for line in lines:
+        padded = line.ljust(inner)
+        out.append(colorize("│ ", color) + padded + colorize(" │", color))
+    out.append(colorize("└" + "─" * (width - 2) + "┘", color))
+    return "\n".join(out)
+
+
 def rule(char: str = "─", length: int = 0) -> str:
     """Return a horizontal rule."""
     if length <= 0:
