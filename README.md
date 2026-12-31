@@ -954,6 +954,17 @@ gegen `docs/*.md` und schlägt fehl — mit dem Text, der weiterhilft.
 | `python3 agoris.py chaos [policy]` | Chaos-Test: Schichten zufällig deaktivieren und Angriffe wiederholen |
 | `python3 agoris.py resilience [policy]` | Resilienz-Bericht: Welche Angriffe kommen durch, wenn welche Schicht ausfällt |
 | `python3 agoris.py export [--format json|markdown]` | Sandbox-Vergleich als JSON oder Markdown exportieren |
+| `python3 agoris.py honeypot` | Honeypot/Canary-System zur Ausbruchserkennung |
+| `python3 agoris.py profile` | Ressourcen-Profiling pro Lauf |
+| `python3 agoris.py anomaly <lauf>` | Anomalie-Detektion im Audit-Log |
+| `python3 agoris.py replay <audit.jsonl>` | Audit-Log Time-Travel-Replay |
+| `python3 agoris.py template` | Sandbox-Templates verwalten |
+| `python3 agoris.py notify` | Webhook-Benachrichtigungen testen |
+| `python3 agoris.py health` | Sandbox-Gesundheitsprüfung |
+| `python3 agoris.py policy-version` | Policy-Versionierung via Git |
+| `python3 agoris.py autotune [--status|--tune]` | Adversarial Auto-Tuning: Sandbox aus Angriffen härten |
+| `python3 agoris.py pq-key [generate|status]` | Post-quantum Schlüsselpaar für Audit-Einträge |
+| `python3 agoris.py verify <lauf…> [--pq]` | Audit-Hashkette prüfen, optional mit PQ-Signaturen |
 
 ## Schnellstart
 
@@ -1079,35 +1090,6 @@ Diese Features machen AGORIS zur einzigen Sandbox, die den Ausfall ihrer eigenen
 Sicherheitsschichten aktiv testet und dokumentiert. Andere Sandboxen gehen
 davon aus, dass ihre Schichten immer aktiv sind — AGORIS beweist das Gegenteil
 und macht Lücken sichtbar, bevor sie zum Problem werden.
-
-## Alle Befehle auf einen Blick
-
-| Befehl | Wozu |
-|---|---|
-| `python3 agoris.py doctor` | Umgebung und Fähigkeiten prüfen |
-| `python3 agoris.py policies` | Verfügbare Policies listen |
-| `python3 agoris.py show <name>` | Policy im Detail zeigen |
-| `python3 agoris.py run "…" -p <policy>` | Agentenlauf starten |
-| `python3 agoris.py test` | Sandbox gegen verschiedene Agenten testen |
-| `python3 agoris.py attacks` | 14 Ausbruchversuche ausführen |
-| `python3 agoris.py verify <lauf…>` | Audit-Hashkette prüfen |
-| `python3 agoris.py benchmark` | Sandbox-Performance messen |
-| `python3 agoris.py compare` | Sandbox-Vergleich (Docker, gVisor, Firecracker, chroot, WASM) |
-| `python3 agoris.py fingerprint <policy>` | SHA-256-Fingerabdruck einer Policy erzeugen |
-| `python3 agoris.py chaos [policy]` | Chaos-Test: Schichten zufällig deaktivieren |
-| `python3 agoris.py resilience [policy]` | Resilienz-Bericht pro Schicht |
-| `python3 agoris.py export` | Vergleich als JSON/Markdown exportieren |
-| `python3 agoris.py honeypot` | Honeypot/Canary-System zur Ausbruchserkennung |
-| `python3 agoris.py profile` | Ressourcen-Profiling pro Lauf |
-| `python3 agoris.py anomaly <lauf>` | Anomalie-Detektion im Audit-Log |
-| `python3 agoris.py replay <audit.jsonl>` | Audit-Log Time-Travel-Replay |
-| `python3 agoris.py template` | Sandbox-Templates verwalten |
-| `python3 agoris.py notify` | Webhook-Benachrichtigungen testen |
-| `python3 agoris.py health` | Sandbox-Gesundheitsprüfung |
-| `python3 agoris.py policy-version` | Policy-Versionierung via Git |
-| `python3 agoris.py autotune [--status|--tune]` | Adversarial Auto-Tuning: Sandbox aus Angriffen härten |
-| `python3 agoris.py pq-key [generate|status]` | Post-quantum Schlüsselpaar für Audit-Einträge |
-| `python3 agoris.py verify <lauf…> [--pq]` | Audit-Hashkette prüfen, optional mit PQ-Signaturen |
 
 ## Adversarial Auto-Tuning: Die Sandbox lernt aus Angriffen
 
