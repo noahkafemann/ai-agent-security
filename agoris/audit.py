@@ -180,7 +180,9 @@ class AuditLog:
             count += 1
 
             if pq:
-                if entry.pq_sig is None or entry.pq_pub is None:
+                if pqcrypto_mod is None:
+                    pq_warnings.append(f"#{entry.seq}: pqcrypto-Modul nicht verfügbar")
+                elif entry.pq_sig is None or entry.pq_pub is None:
                     pq_warnings.append(f"#{entry.seq}: keine PQ-Signatur (vor PQ erstellt)")
                 else:
                     pq_signed += 1
