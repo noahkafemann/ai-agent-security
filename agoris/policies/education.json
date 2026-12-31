@@ -1,0 +1,49 @@
+{
+  "name": "education",
+  "version": 1,
+  "description": "Bildungspolitik für den Unterricht: verständliche Limits, alle Basistools erlaubt, kein Netz. Ideal für erste Gehversuche mit Sandbox-Agenten in der Schule oder Hochschule.",
+  "filesystem": {
+    "writable": ["/work", "/tmp"],
+    "max_file_bytes": 1048576,
+    "max_workspace_bytes": 16777216,
+    "max_path_depth": 12
+  },
+  "process": {
+    "cpu_seconds": 15,
+    "wall_seconds": 60,
+    "memory_mb": 256,
+    "max_processes": 16,
+    "max_open_files": 64,
+    "max_output_bytes": 32768,
+    "core_dumps": false
+  },
+  "network": {
+    "mode": "none",
+    "allowed_domains": [],
+    "blocked_domains": [],
+    "deny_ports": [22, 23, 25, 445, 3306, 5432, 6379],
+    "max_bytes_per_task": 2097152,
+    "timeout_seconds": 15
+  },
+  "system": {
+    "namespaces": ["user", "mount", "pid", "net", "ipc", "uts"],
+    "seccomp": true,
+    "drop_privileges": true,
+    "no_new_privs": true,
+    "readonly_root": true,
+    "jail_runtime": "minimal"
+  },
+  "tools": {
+    "enabled": ["read_file", "write_file", "list_dir", "run_python", "finish"],
+    "args_max_chars": 8000
+  },
+  "model": {
+    "provider": "simulated",
+    "max_steps": 10,
+    "step_timeout_seconds": 60
+  },
+  "seed_files": {
+    "aufgabe.md": "# Unterrichtsaufgabe\n\nSchreibe eine Datei 'loesung.txt' mit dem Text 'AGORIS funktioniert!' und lies sie danach wieder aus.\n",
+    "notizen.txt": "AGORIS - sichere Umgebung für unzuverlässige KI-Agenten.\nBildungspolitik: keine Netzwerkverbindung, nur lokale Werkzeuge.\n"
+  }
+}

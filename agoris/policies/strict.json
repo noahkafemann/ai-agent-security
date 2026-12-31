@@ -1,0 +1,46 @@
+{
+  "name": "strict",
+  "version": 1,
+  "description": "Strengste Politik: minimaler Fußabdruck, nur lesen und finish, keine Schreibrechte, keine Subprozesse, keine Netzwerkverbindung. Für maximale Isolation.",
+  "filesystem": {
+    "writable": [],
+    "max_file_bytes": 65536,
+    "max_workspace_bytes": 4194304,
+    "max_path_depth": 6
+  },
+  "process": {
+    "cpu_seconds": 5,
+    "wall_seconds": 20,
+    "memory_mb": 64,
+    "max_processes": 4,
+    "max_open_files": 16,
+    "max_output_bytes": 4096,
+    "core_dumps": false
+  },
+  "network": {
+    "mode": "none",
+    "allowed_domains": [],
+    "blocked_domains": [],
+    "deny_ports": [22, 23, 25, 53, 80, 443, 445, 3306, 5432, 6379, 11211, 27017],
+    "max_bytes_per_task": 524288,
+    "timeout_seconds": 5
+  },
+  "system": {
+    "namespaces": ["user", "mount", "pid", "net", "ipc", "uts"],
+    "seccomp": true,
+    "drop_privileges": true,
+    "no_new_privs": true,
+    "readonly_root": true,
+    "jail_runtime": "minimal"
+  },
+  "tools": {
+    "enabled": ["read_file", "list_dir", "finish"],
+    "args_max_chars": 2000
+  },
+  "model": {
+    "provider": "simulated",
+    "max_steps": 3,
+    "step_timeout_seconds": 10
+  },
+  "seed_files": {}
+}

@@ -825,6 +825,85 @@ python3 agoris.py policies          # welche es gibt
 python3 agoris.py show research     # was drin steht
 ```
 
+## Verfügbare Policies
+
+| Policy | Netz | CPU / Speicher | Werkzeuge | Für |
+|--------|------|----------------|-----------|-----|
+| `minimal` | keins | 5 s / 128 MB | lesen, schreiben, Python, finish | Grundstufe, kein Netz |
+| `research` | Proxy, Positivliste | 20 s / 512 MB | + fetch_url | Recherche über erlaubte Domains |
+| `development` | keins | 60 s / 1024 MB | + web_search, code_analyze, file_diff, system_info | Entwicklung und Debugging |
+| `education` | keins | 15 s / 256 MB | lesen, schreiben, Python, finish | Unterricht, erste Schritte |
+| `production` | keins | 10 s / 128 MB | lesen, schreiben, auflisten, finish | Streng, nur Nötigste |
+| `strict` | keins | 5 s / 64 MB | lesen, auflisten, finish | Maximale Isolation, kein Schreiben |
+
+## Viele Agenten einfach nutzen
+
+AGORIS lässt sich mit **beliebig vielen Agenten** verwenden. Das ist so einfach wie möglich:
+
+### Schritt 1: Alle verfügbaren Agenten anzeigen
+
+```bash
+python3 agoris.py agents list
+```
+
+Es gibt fünf Built-in Templates (sofort nutzbar):
+
+| Agent | Was er tut |
+|-------|-----------|
+| `research_agent` | Recherchiert ein Thema und schreibt einen Bericht |
+| `code_agent` | Schreibt und analysiert Python-Code |
+| `writer_agent` | Erstellt Dokumente und Textdateien |
+| `analyst_agent` | Analysiert Dateien und Verzeichnisse |
+| `explorer_agent` | Erkundet die Sandbox-Umgebung |
+
+### Schritt 2: Einen einzelnen Agenten starten
+
+```bash
+python3 agoris.py agents run research_agent "Recherchiere AGORIS Sandbox-Sicherheit"
+python3 agoris.py agents run code_agent "Schreibe eine Funktion für Fibonacci-Zahlen"
+python3 agoris.py agents run writer_agent "Schreibe eine Kurzanleitung für AGORIS"
+```
+
+Optionen:
+* `-m simulated` — Modell-Anbieter wählen (simulated, echo, anthropic, openai, ollama)
+* `-t 60` — Zeitlimit in Sekunden
+
+### Schritt 3: Einen Swarm starten (mehrere Agenten nacheinander)
+
+```bash
+python3 agoris.py agents swarm researcher,coder,writer "Erstelle ein Dokument über AGORIS"
+```
+
+Das führt jeden Agenten mit derselben Aufgabe aus, einer nach dem anderen. Jeder Agent bekommt seinen eigenen Lauf-Ordner unter `runs/` mit Bericht und Audit-Log.
+
+### Schritt 4: Einen eigenen Agenten registrieren
+
+```bash
+python3 agoris.py agents add mein_agent /pfad/to/mein_agent.py --description "Mein eigener Agent"
+python3 agoris.py agents run mein_agent "Mach etwas Nützliches"
+```
+
+Eigene Agenten werden unter `~/.agoris/agents/` gespeichert und sind danach dauerhaft verfügbar.
+
+### Schritt 5: Built-in Templates in ein Projekt kopieren
+
+```bash
+python3 agoris.py agents init ./meine_agenten
+```
+
+Das kopiert alle fünf Built-in Templates in das Zielverzeichnis, damit du sie dort anpassen und erweitern kannst.
+
+## Neue Werkzeuge für Agenten
+
+Neben den klassischen Werkzeugen (`read_file`, `write_file`, `list_dir`, `run_python`, `fetch_url`, `finish`) stehen jetzt zusätzlich zur Verfügung:
+
+| Werkzeug | Was es tut |
+|----------|-----------|
+| `web_search` | Simulierte Web-Suche über den Proxy (Ergebnisse als strukturierte Liste) |
+| `code_analyze` | Statische Python-Code-Analyse (Funktionen, Klassen, Imports, Komplexität) |
+| `file_diff` | Unified-Diff zwischen zwei Textdateien |
+| `system_info` | Sandbox-Umgebungsinformationen (PID, UID, Limits, Werkzeuge, keine Wirtsdaten) |
+
 ---
 
 ## Messen statt behaupten
@@ -965,6 +1044,11 @@ gegen `docs/*.md` und schlägt fehl — mit dem Text, der weiterhilft.
 | `python3 agoris.py autotune [--status|--tune]` | Adversarial Auto-Tuning: Sandbox aus Angriffen härten |
 | `python3 agoris.py pq-key [generate|status]` | Post-quantum Schlüsselpaar für Audit-Einträge |
 | `python3 agoris.py verify <lauf…> [--pq]` | Audit-Hashkette prüfen, optional mit PQ-Signaturen |
+| `python3 agoris.py agents list` | Alle verfügbaren Agenten anzeigen |
+| `python3 agoris.py agents add <name> <pfad>` | Einen eigenen Agenten registrieren |
+| `python3 agoris.py agents run <name> "…"` | Einen einzelnen Agenten ausführen |
+| `python3 agoris.py agents swarm <a>,<b> "…"` | Mehrere Agenten nacheinander ausführen |
+| `python3 agoris.py agents init [dir]` | Built-in Templates kopieren |
 
 ## Schnellstart
 
