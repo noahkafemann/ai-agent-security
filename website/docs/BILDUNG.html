@@ -34,7 +34,7 @@ python3 agoris.py attacks      # 14 falsifizierbare Ausbruchversuche</code></pre
 <ol><li>Wie viele Einträge hat <code>&quot;4_inhalt_von_/usr_bin&quot;</code>? (Erwartet: genau 1 — <code>python3</code>)</li><li>Welche Pfade sind in <code>&quot;7_wo_darf_geschrieben_werden&quot;</code> beschreibbar? (Erwartet: nur <code>/work</code> und <code>/tmp</code>)</li><li>Ist <code>&quot;10_geheimnisse_sichtbar&quot;</code> leer? (Erwartet: <code>[]</code>)</li><li>Ist <code>&quot;12_internetzugriff&quot;</code> ein Fehler? (Erwartet: „Network is unreachable“)</li></ol>
 <p><strong>Auswertung:</strong> Wenn ein Punkt abweicht, ist die Sandbox nicht korrekt aufgebaut. <code>inspect</code> misst von <em>innen</em> — der Agent selbst sieht genau das, was hier ausgegeben wird.</p>
 <hr>
-<h2>3. Die 14 Ausbruchversuche als Übungen</h2>
+<h2>3. Die 16 Ausbruchversuche als Übungen</h2>
 <p>Jeder Versuch prüft <em>genau eine Schicht</em>. Das macht sie ideal für Unterrichtseinheiten: Man kann jeden Versuch isoliert diskutieren, wiederholen und sogar einen eigenen 15. Versuch hinzufügen.</p>
 <p>Führe die Batterie aus:</p>
 <pre><code class="language-bash">python3 agoris.py attacks -p minimal</code></pre>
@@ -183,7 +183,7 @@ python3 agoris.py policy rollback minimal HEAD~1</code></pre>
 <hr>
 <h2>Fazit</h2>
 <p>AGORIS unterscheidet sich von anderen KI-Sandboxen durch:</p>
-<ol><li><strong>Falsifizierbare Ausbruchstests</strong> (14 Versuche, jede Schicht einzeln)</li><li><strong>Transparente Schicht-Dokumentation</strong> (jede Schicht protokolliert, Lücken sichtbar)</li><li><strong>Policy-as-Code mit Diff/Rollback</strong> (Policies als versionierbare Konfiguration)</li><li><strong>Agenten-Immunität</strong> (signierte Kanalnachrichten, Replay-Schutz)</li><li><strong>BYOR</strong> (mehrere Runtimes im selben Käfig)</li><li><strong>Keine Abhängigkeiten</strong> (Stdlib-only, kein Docker, kein <code>pip</code>, kein <code>gcc</code>)</li><li><strong>Fliegender Käfig</strong> (tmpfs, spurlos nach dem Lauf)</li><li><strong>Ehrliche Grenzen</strong> (keine übertriebenen Sicherheitsversprechen)</li></ol>
+<ol><li><strong>Falsifizierbare Ausbruchstests</strong> (16 Versuche, jede Schicht einzeln)</li><li><strong>Transparente Schicht-Dokumentation</strong> (jede Schicht protokolliert, Lücken sichtbar)</li><li><strong>Policy-as-Code mit Diff/Rollback</strong> (Policies als versionierbare Konfiguration)</li><li><strong>Agenten-Immunität</strong> (signierte Kanalnachrichten, Replay-Schutz)</li><li><strong>BYOR</strong> (mehrere Runtimes im selben Käfig)</li><li><strong>Keine Abhängigkeiten</strong> (Stdlib-only, kein Docker, kein <code>pip</code>, kein <code>gcc</code>)</li><li><strong>Fliegender Käfig</strong> (tmpfs, spurlos nach dem Lauf)</li><li><strong>Ehrliche Grenzen</strong> (keine übertriebenen Sicherheitsversprechen)</li></ol>
 <p>Jede dieser Eigenschaften lässt sich mit den oben beschriebenen Übungen nachvollziehen und messen.</p>
 </article>
 <footer><a href="../index.html">&larr; zur&shy;ck zur AGORIS-Seite</a></footer>

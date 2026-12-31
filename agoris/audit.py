@@ -82,24 +82,31 @@ class AuditLog:
     _fh: Optional[Any] = field(default=None, repr=False)
     echo: bool = True
     pq_paar: Optional[Any] = field(default=None, repr=False)
+    readonly: bool = False
 
     def __post_init__(self) -> None:
         directory = os.path.dirname(os.path.abspath(self.path))
         if directory:
             os.makedirs(directory, exist_ok=True)
         exists = os.path.exists(self.path) and os.path.getsize(self.path) > 0
-        self._fh = open(self.path, "a", encoding="utf-8")
+        if self.readonly:
+            self._fh = None
+        else:
+            self._fh = open(self.path, "a", encoding="utf-8")
         if exists:
             for entry in self.read_all():
                 self._last = entry.digest
                 self._seq = entry.seq
-        try:
-            os.chmod(self.path, 0o444)
-        except OSError:
-            pass
+        if not self.readonly:
+            try:
+                os.chmod(self.path, 0o444)
+            except OSError:
+                pass
 
     # ------------------------------------------------------------------ write
     def record(self, event: str, actor: str = "host", **data: Any) -> AuditEntry:
+        if self.readonly:
+            raise RuntimeError("AuditLog ist im Read-Only-Modus - record() nicht moeglich")
         self._seq += 1
         ts = time.time()
         prev = self._last

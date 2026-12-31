@@ -119,15 +119,34 @@ def _errno() -> int:
 
 # ------------------------------------------------------- Pfade der Laufzeit
 def python_lib_dir() -> str:
-    """Wo liegt die Standardbibliothek des Wirt-Python?"""
+    """Wo liegt die Standardbibliothek des Wirt-Python?
+
+    Prueft zuerst das sys.prefix-basierte Verzeichnis (portable Python-Builds),
+    dann den Systempfad.
+    """
+    candidate = os.path.join(sys.prefix, "lib", f"python{sys.version_info.major}.{sys.version_info.minor}")
+    if os.path.isdir(candidate):
+        return candidate
     return f"/usr/lib/python{sys.version_info.major}.{sys.version_info.minor}"
 
 
 def multiarch_lib_dir() -> str:
-    """Architektur-Spezifische Bibliotheken (libc, libm, der Loader)."""
+    """Architektur-Spezifische Bibliotheken (libc, libm, der Loader).
+
+    Prueft zuerst sys.prefix-basierte Pfade (portable Builds), dann die
+    Systempfade.
+    """
     import glob
 
-    for pattern in ("/usr/lib/*-linux-gnu", "/usr/lib/*-linux-gnu-gnu", "/lib/*-linux-gnu"):
+    candidates = [
+        os.path.join(sys.prefix, "lib", f"{sys.platlibdir}-linux-gnu"),
+        os.path.join(sys.prefix, "lib", "linux-gnu"),
+    ]
+    system_patterns = ("/usr/lib/*-linux-gnu", "/usr/lib/*-linux-gnu-gnu", "/lib/*-linux-gnu")
+    for pattern in candidates:
+        if os.path.isdir(pattern):
+            return pattern
+    for pattern in system_patterns:
         hits = sorted(glob.glob(pattern))
         if hits:
             return hits[0]
@@ -253,7 +272,15 @@ def _install_python_runtime(jail_root: str, events: List[str]) -> List[str]:
 
     stdlib = python_lib_dir()
     if os.path.isdir(stdlib):
+        # Im Gefaengnis laeuft der Interpreter als /usr/bin/python3. Python
+        # leitet seinen Prefix davon ab (Prefix /usr -> stdlib /usr/lib/pythonX.Y)
+        # und ignoriert bei -I jede PYTHONHOME-Variable. Die Stdlib muss also
+        # an den Standardpfad im Gefängnis gemountet werden, nicht nur an den
+        # Host-Pfad (der portabel sein kann).
         _ro_bind(stdlib, stdlib, jail_root, note)
+        jail_stdlib = f"/usr/lib/python{sys.version_info.major}.{sys.version_info.minor}"
+        if stdlib != jail_stdlib:
+            _ro_bind(stdlib, jail_stdlib, jail_root, note)
     else:
         events.append(f"Standardbibliothek {stdlib} nicht gefunden")
     multilib = multiarch_lib_dir()
@@ -441,14 +468,18 @@ def setup_filesystem(
     os.makedirs(jail_root, exist_ok=True)
     # Achtung: tmpfs versteht nur size/mode/uid/gid - "nosuid,nodev" gehoeren
     # in die Flags, sonst schlaegt der Mount mit EINVAL fehl.
+    # Die Jail-Wurzel muss den Python-Interpreter (Kopie) plus minimale
+    # Laufzeit aufnehmen. 16 MiB reichen nicht fuer groessere Python-Builds;
+    # 64 MiB sind der Mindestwert, skaliert aber mit dem Arbeitsbereich.
+    jail_root_mb = max(64, workspace_mb)
     mount(
         "tmpfs",
         jail_root,
         "tmpfs",
         MS_NOSUID | MS_NODEV,
-        "size=16m,mode=0755",
+        f"size={jail_root_mb}m,mode=0755",
     )
-    events.append(f"tmpfs auf {jail_root} (16 MiB, nosuid, nodev)")
+    events.append(f"tmpfs auf {jail_root} ({jail_root_mb} MiB, nosuid, nodev)")
 
     _mkdirs(jail_root, JAIL_LAYOUT)
 

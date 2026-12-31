@@ -33,7 +33,7 @@ Eine schrittweise Anleitung für alle Plattformen ist in
 ```bash
 python3 agoris.py run "Lies 'aufgabe.md' und fasse zusammen."   # Demo
 python3 agoris.py show research                                  # Policy ansehen
-python3 agoris.py attacks                                        # 14 Versuche
+python3 agoris.py attacks                                        # 16 Versuche
 python3 agoris.py verify runs/20261004-093743-minimal            # Log prüfen
 ```
 

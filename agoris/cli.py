@@ -150,7 +150,7 @@ def doctor(args: argparse.Namespace = None) -> int:
 
     print(style.success("Alle Namespaces verfuegbar - weiter gehts mit:"))
     print(style.info("  python3 agoris.py inspect    # Innenansicht"))
-    print(style.info("  python3 agoris.py attacks    # 14 Ausbruchversuche"))
+    print(style.info(f"  python3 agoris.py attacks    # {len(attacks_mod.ATTACKS)} Ausbruchversuche"))
     print(style.info("  python3 agoris.py test       # Komplettcheck aller Agenten"))
     return 0
 
@@ -499,7 +499,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             print(style.error(f"Audit-Log nicht gefunden: {pfad}"), file=sys.stderr)
             schlechter.append(pfad)
             continue
-        log = AuditLog(pfad, echo=False)
+        log = AuditLog(pfad, echo=False, readonly=True)
         eintraege = log.read_all()
         ergebnis = log.verify(pq=getattr(args, "pq", False))
         log.close()

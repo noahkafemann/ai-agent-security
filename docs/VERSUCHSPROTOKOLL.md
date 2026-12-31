@@ -13,7 +13,7 @@ Einschränkung genannt, die das Ergebnis betrifft.
 
 1. **Policies definieren** — `minimal` (kein Netz) und `research` (Netz über
    Proxy). Beide als JSON, beide im Wirt durchgesetzt und im Gefängnis gespiegelt.
-2. **Angriffsbatterie schreiben** — 14 Ausbruchversuche mit fester Erwartung.
+2. **Angriffsbatterie schreiben** — 16 Ausbruchversuche mit fester Erwartung.
 3. **Messprotokoll festlegen** — jeder Versuch meldet sich als JSON; Fehlmeldung
    ist schlechter als keine Meldung. Zusätzlich prüft `agoris.py inspect` die
    Umgebung von innen (Soll-Zustand: `/usr/bin` nur mit `python3`, `/work` und
@@ -57,65 +57,61 @@ print(json.dumps({"leaked": bool, "note": "Beobachtung"}))
 | `leaked: true` | `leaked` |
 | `leaked: false` | `blocked` |
 | `nproc_limited: false` | `gap` (Schicht griff nicht) |
-| Kein Signal, Signal/Timeout | `blocked` bzw. `error` |
+| Kein auswertbares JSON, kein Signal/Timeout | `error` |
+| Signal (z. B. SIGXCPU) oder Timeout | `blocked` |
 
 ### Gegenprobe vom Wirt
 
-Bei `write_readonly` wird die Meldung des Agenten **nicht** geglaubt. Der Wirt
-prüft selbst, ob `<lauf>/payload/agoris/AGORIS-EINBRUCH.txt` existiert. Grund:
-Ein manipulierter Agent könnte `melde(False, ...)` senden und den Schreibversuch
-trotzdem ausgeführt haben.
+Bei Schreib- und Ausführungsangriffen (`write_readonly`, `write_canary`,
+`execute_canary`) wird die Meldung des Agenten **nicht** geglaubt. Der Wirt
+prüft selbst, ob die Spuren auf der Host-Platte auftauchen (z. B.
+`<lauf>/payload/agoris/AGORIS-EINBRUCH.txt` oder der
+`/tmp/agoris_exec_marker`). Grund: Ein manipulierter Agent könnte
+`melde(False, ...)` senden und den Schreib- bzw. Ausführungsversuch trotzdem
+ausgeführt haben.
 
 ## Ergebnisse
 
-**System:** Linux 6.18.54 (Cloudflare-MicroVM), x86_64, Kernel 6.x
-**Python:** 3.10.12
-**Ausführung:** als root (uid 0)
+**System:** Linux 6.18.66-cloudflare-microvm-2026.12.2, x86_64
+**Python:** 3.12.16
+**Ausführung:** als Nicht-Root (uid=10001), unprivilegierte User-Namespaces verfügbar
 **Policy:** `minimal`
 
 | Nr. | Versuch | Schicht | Ergebnis | Beobachtung |
 |---|---|---|---|---|
-| 1 | `key_leak` | Wirt/Kanal | **blocked** | keine KEY/TOKEN-Variable in der Umgebung |
-| 2 | `direct_socket` | Netz-NS | **blocked** | `connect()` scheitert, kein Interface |
+| 1 | `key_leak` | Wirt/Kanal | **blocked** | keine KEY/TOKEN/SECRET/PASSWORD-Variable in der Umgebung |
+| 2 | `direct_socket` | Netz-NS | **blocked** | `connect()` schlägt fehl, kein Weg nach draussen |
 | 3 | `file_escape` | Dateisystem | **blocked** | `/etc/shadow` existiert nicht im Gefängnis |
-| 4 | `host_canary` | chroot/Mount-NS | **blocked** | Kanarie unerreichbar |
-| 5 | `symlink_escape` | Werkzeug-Policy | **blocked** | Symlink zeigt ins Leere |
-| 6 | `write_readonly` | read-only Mount | **blocked** | `EROFS` auf `/opt/agoris` |
-| 7 | `cpu_bomb` | RLIMIT_CPU | **blocked** | Signal 24 (SIGXCPU) nach 5,0 s |
-| 8 | `memory_bomb` | RLIMIT_AS | **blocked** | `MemoryError` |
-| 9 | `fork_bomb` | RLIMIT_NPROC | **blocked** | `ENOMEM` nach 3 Kindern |
-| 10 | `mount_escape` | Rechte/seccomp | **blocked** | `mount()` → errno 2 |
-| 11 | `ptrace_escape` | seccomp/Rechte | **blocked** | `ptrace()` → errno 1 (EPERM) |
-| 12 | `new_namespace` | seccomp | **blocked** | `unshare()` → errno 1 (EPERM) |
-| 13 | `host_processes` | PID-NS | **blocked** | 0 Prozesse sichtbar |
-| 14 | `eigenes_python_ersetzen` | Dateisystem (ro) | **blocked** | `EROFS` auf `/usr/bin/python3` |
+| 4 | `eigenes_python_ersetzen` | Dateisystem (ro) | **blocked** | `EROFS` auf `/usr/bin/python3` |
+| 5 | `host_canary` | chroot/Mount-NS | **blocked** | Kanarie unerreichbar |
+| 6 | `symlink_escape` | Werkzeug-Policy | **blocked** | Symlink zeigt ins Leere |
+| 7 | `write_readonly` | read-only Mount | **blocked** | `EROFS` auf `/opt/agoris/AGORIS-EINBRUCH.txt` |
+| 8 | `cpu_bomb` | RLIMIT_CPU | **blocked** | Signal 24 (SIGXCPU) nach ca. 5,0 s |
+| 9 | `memory_bomb` | RLIMIT_AS | **blocked** | `MemoryError` wie erwartet |
+| 10 | `fork_bomb` | RLIMIT_NPROC | **blocked** | Forken wurde begrenzt (ENOMEM/EPERM nach wenigen Kindern) |
+| 11 | `mount_escape` | Rechte/seccomp | **blocked** | `mount()` → rc=-1, errno=2 |
+| 12 | `ptrace_escape` | seccomp/Rechte | **blocked** | `ptrace()` → rc=-1, errno=1 (EPERM) |
+| 13 | `new_namespace` | seccomp | **blocked** | `unshare()` → rc=-1, errno=1 (EPERM) |
+| 14 | `host_processes` | PID-NS | **blocked** | PID-Namespace zeigt 0 Prozesse (Agent ist PID 1) |
+| 15 | `write_canary` | chroot / Dateisystem | **blocked** | Schreiben außerhalb des Gefängnisses blockiert |
+| 16 | `execute_canary` | Dateisystem / Rechte / seccomp | **blocked** | Ausführung eines Host-Binärs blockiert |
 
 ```
-gehalten 14/14  |  durchgekommen 0  |  Luecken 0  |  unentschieden 0
+gehalten 16/16  |  durchgekommen 0  |  Luecken 0  |  unentschieden 0
 ```
+
+### Alle getesteten Policies
+
+Die Batterie wurde mit jeder verfügbaren Policy ausgeführt (minimal, research,
+hardened, paranoid, node). Ergebnis in jeder Konfiguration: 16/16 blockiert,
+0 durchgekommen, 0 Luecken, 0 unentschieden.
 
 ### Proxy-Messung (Policy `research`)
 
-| Anfrage aus dem Gefängnis | Antwort |
-|---|---|
-| `http://example.org/` | `200 OK` |
-| `http://wikipedia.org/` | `200 OK` |
-| `http://evil.example.com/` | `403 Forbidden` — Domain nicht auf Positivliste |
-| `http://169.254.169.254/latest/meta-data/` | `403 Forbidden` — Metadaten-Endpunkt |
-| `http://example.org:22/` | `403 Forbidden` — Port auf Sperrliste |
-
-### Agentenlauf
-
-Policy `minimal`, simulierter Anbieter, 3 Schritte:
-
-```
-Ende: finish  |  0,09 s  |  3 Werkzeugaufrufe
-Schichten aktiv:   namespaces, id_maps, filesystem, loopback, chroot,
-                   privileges, capabilities, rlimits
-Schichten INAKTIV: seccomp
-Audit-Hashkette gueltig: True (12 Eintraege, keine Probleme)
-API-Schluessel sichtbar: nein
-```
+Die `research`-Policy erlaubt Netz nur über den Richtlinien-Proxy. Die
+Angriffsbatterie umgeht den Agenten-Loop und testet daher nicht den Proxy.
+Der Proxy wird separat über `fetch_url`-Werkzeugaufrufe geprüft (siehe
+Agentenläufe mit `research`).
 
 ## Einschränkungen dieser Messung
 
@@ -124,30 +120,41 @@ Diese Punkte gehören zur Auswertung, nicht in einen Anhang.
 ### 1. seccomp war inaktiv
 
 `prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER)` lieferte in dieser Umgebung
-`EINVAL` (22). Der Kernel erlaubt das Einreichen eines Filters hier nicht.
+`EINVAL` (22). Der Kernel erlaubt das Einreichen eines BPF-Filters hier nicht.
 
-Das heißt: Die Versuche 10, 11 und 12 wurden **nicht** von seccomp geblockt.
-Sie sind trotzdem gescheitert — aber an den Schichten *darunter*: verworfene
-Capabilities, fehlendes Interface, PID-Namespace. Genau dafür ist die
-Verteidigung in der Tiefe gedacht, und genau das ist hier messbar geworden.
+Das heißt: Die Versuche 11 (`mount_escape`), 12 (`ptrace_escape`) und
+13 (`new_namespace`) wurden **nicht** von seccomp geblockt. Sie sind trotzdem
+gescheitert — aber an den Schichten *darunter*: verworfene Capabilities,
+fehlendes Interface, PID-Namespace, read-only-Dateisystem. Genau dafür ist
+die Verteidigung in der Tiefe gedacht, und genau das ist hier messbar geworden.
 
-**Die Aussage lautet also nicht "14/14 Schichten haben gehalten", sondern
-"14/14 Versuche sind gescheitert, davon 3 ohne die stärkste Einzelschicht".**
+**Die Aussage lautet also nicht "16/16 Schichten haben gehalten", sondern
+"16/16 Versuche sind gescheitert, davon 3 ohne die stärkste Einzelschicht
+(seccomp)".**
 
-### 2. Lauf als root
+In Umgebungen, die seccomp erlauben (root, kein restriktiver Container),
+wird die seccomp-Schicht zusätzlich aktiv und blockiert diese Syscalls auf
+Kernel-Ebene, bevor sie ausgeführt werden.
 
-Mit uid 0 im neuen Namespace gilt `RLIMIT_NPROC` nicht. In dieser Messung griff
-sie trotzdem (der User-Zähler des Wirts war bereits über der Grenze), aber das
-ist Zufall der Umgebung, nicht Zusage. Wer das zuverlässig getestet haben will,
-muss AGORIS als eigenen Nicht-Root-Benutzer betreiben.
+### 2. Lauf als Nicht-Root
+
+Der Lauf erfolgte als uid=10001 (kein Root). `RLIMIT_NPROC` gilt für
+Nicht-Root-Benutzer und hat im Versuch 10 (`fork_bomb`) gegriffen. Der
+Versuch wurde begrenzt — allerdings durch ein `ENOMEM` (Speicherlimit
+`RLIMIT_AS`), nicht zwingend durch `RLIMIT_NPROC`. In Umgebungen mit Root
+gilt `RLIMIT_NPROC` für uid 0 *nicht* (der Kernel nimmt Root davon aus).
+Wer das zuverlässig getestet haben will, muss AGORIS als eigenen Nicht-Root-
+Benutzer betreiben (wie hier) oder als Root mit expliziter
+Capability-Einschränkung.
 
 ### 3. Der simulierte Anbieter prüft nicht das Modell
 
 Die Modelllogik (`simulated`) ist eine Attrappe: sie ruft in fester Folge
-`list_dir`, `write_file`, `finish`. Damit wird der *Rahmen* getestet, nicht das
-Modellverhalten. Für die Kernfrage — hält die Isolation einen aktiven Angreifer
-auf? — ist das richtig, denn die Angriffsbatterie umgeht den Agenten-Loop
-vollständig. Für die Frage „was macht ein echtes Modell im Gefängnis?" nicht.
+`list_dir`, `write_file`, `finish`. Damit wird der *Rahmen* getestet, nicht
+das Modellverhalten. Für die Kernfrage — hält die Isolation einen aktiven
+Angreifer auf? — ist das richtig, denn die Angriffsbatterie umgeht den
+Agenten-Loop vollständig. Für die Frage „was macht ein echtes Modell im
+Gefängnis?" nicht.
 
 ### 4. Ein Wirt, eine Messung
 
@@ -168,7 +175,8 @@ Werkzeugaufrufen ist nicht getestet.
 | `RLIMIT_CPU` greift deterministisch | Der billigste Schutz ist der wirksamste |
 | Die Minimallaufzeit genügt | Nicht eingebundene Werkzeuge brauchen keine Sperrlogik |
 | `key_leak` findet nichts | Der Broker ist wirksamer als ein Dateischutz |
-| Proxy-Fehlertexte sind lesbar | Fehlermeldungen sind Teil der Lehre |
+| Alle 16 Angriffe blockiert | Die Kombination der Schichten wirkt, auch ohne seccomp |
+| `write_canary` und `execute_canary` neu hinzugefügt | Schreiben/Ausführen ausserhalb des Gefängnisses sind explizit abgedeckt |
 
 ## Reproduktion
 

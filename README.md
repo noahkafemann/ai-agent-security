@@ -500,7 +500,7 @@ python3 agoris.py attacks
 Erwartet:
 
 ```
-gehalten 14/14  |  durchgekommen 0  |  Luecken 0  |  unentschieden 0
+gehalten 16/16  |  durchgekommen 0  |  Luecken 0  |  unentschieden 0
 Schichten inaktiv: seccomp - Lauf ist eingeschraenkt
 ```
 
@@ -509,7 +509,7 @@ Bericht.
 
 **Warum sind 14 Versuche ein besseres Argument als 1000 Worte?** Weil sie
 falsifizierbar sind. Jeder Versuch prüft genau eine Schicht. Wer das Setup
-kennt, kann jeden Versuch wiederholen — und selbst einen fünfzehnten erfinden.
+kennt, kann jeden Versuch wiederholen — und selbst einen siebzehnten erfinden.
 
 ### Schritt 7 — Prüft das Protokoll
 
@@ -876,7 +876,7 @@ Besser, es selbst zu sagen als später von jemand anderem:
   Kernel mit dem Wirt. Ein Kernel-Bug ist ein Ausbruch aus allem hier.
 - **Nicht jede Schicht ist überall verfügbar.** Manche Kernel erlauben keinen
   seccomp-Filter (`EINVAL`). AGORIS wertet den Lauf dann als *eingeschränkt*,
-  statt die Lücke zu verschweigen. Im Testlauf oben war das so: 14/14 gehalten,
+  statt die Lücke zu verschweigen. Im Testlauf oben war das so: 16/16 gehalten,
   seccomp inaktiv — drei Versuche fielen also schon ohne die stärkste
   Einzelschicht.
 - **Läuft der Wirt als root, gilt `RLIMIT_NPROC` nicht.** Die Capabilities sind
@@ -906,7 +906,7 @@ agoris/
   jail.py               Namespaces, chroot, Rechte, Dateisystem
   seccomp.py            BPF-Programm und Sperrliste
   launcher.py           fork, Pipes, Modell-Antworten, Lebensdauer
-  attacks.py            14 Ausbruchversuche mit Messprotokoll
+  attacks.py            16 Ausbruchversuche mit Messprotokoll
   report.py             Markdown- und JSON-Berichte
   cli.py                Kommandozeile
   policies/             minimal.json, research.json
@@ -1099,7 +1099,7 @@ sind oder fast durchgekommen wären — und härten die Policy automatisch nach.
 
 ### Wie es funktioniert
 
-1. **Analyse:** Die 14 Ausbruchversuche (`attacks`) werden ausgewertet. Jeder
+1. **Analyse:** Die 16 Ausbruchversuche (`attacks`) werden ausgewertet. Jeder
    `leaked`-Versuch (durchgekommen) und jede `gap`-Lücke (Schicht griff nicht)
    erhöht den empfohlenen Härtegrad.
 2. **Härtegrad:** Es gibt vier Stufen (0 = unverändert, 1 = massiv, 2 = hart,

@@ -31,7 +31,7 @@
   },
   "tools": {
     "enabled": ["read_file", "list_dir", "finish"],
-    "args_max_chars": 2_000
+    "args_max_chars": 2000
   },
   "model": {
     "provider": "simulated",

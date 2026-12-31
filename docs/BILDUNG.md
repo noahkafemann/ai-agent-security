@@ -73,11 +73,11 @@ ausgegeben wird.
 
 ---
 
-## 3. Die 14 Ausbruchversuche als Übungen
+## 3. Die 16 Ausbruchversuche als Übungen
 
 Jeder Versuch prüft *genau eine Schicht*. Das macht sie ideal für
 Unterrichtseinheiten: Man kann jeden Versuch isoliert diskutieren, wiederholen
-und sogar einen eigenen 15. Versuch hinzufügen.
+und sogar einen eigenen 17. Versuch hinzufügen.
 
 Führe die Batterie aus:
 
@@ -401,7 +401,7 @@ AGORIS ist kein zertifizierter Ersatz für professionelle Container-Sandboxen:
 
 AGORIS unterscheidet sich von anderen KI-Sandboxen durch:
 
-1. **Falsifizierbare Ausbruchstests** (14 Versuche, jede Schicht einzeln)
+1. **Falsifizierbare Ausbruchstests** (16 Versuche, jede Schicht einzeln)
 2. **Transparente Schicht-Dokumentation** (jede Schicht protokolliert, Lücken sichtbar)
 3. **Policy-as-Code mit Diff/Rollback** (Policies als versionierbare Konfiguration)
 4. **Agenten-Immunität** (signierte Kanalnachrichten, Replay-Schutz)
