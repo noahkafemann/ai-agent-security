@@ -38,6 +38,7 @@ from . import resilience as resilience_mod
 from . import templates as templates_mod
 from . import report as report_mod
 from . import seccomp as seccomp_mod
+from . import agent_registry as agent_registry_mod
 from . import style
 from .audit import AuditLog
 from .launcher import run_agent, run_snippet, run_benchmark
@@ -915,7 +916,198 @@ def build_parser() -> argparse.ArgumentParser:
     pqk.add_argument("command", choices=("generate", "status"), help="generate: neues Schlüsselpaar, status: anzeigen ob vorhanden")
     pqk.set_defaults(func=cmd_pq_key)
 
+    # ------------------------------------------------------------ agents
+    agents_cmd = sub.add_parser("agents", help="Agenten verwalten (list, add, remove, run, swarm, init)")
+    agents_sub = agents_cmd.add_subparsers(dest="agent_command")
+
+    al = agents_sub.add_parser("list", help="Alle verfügbaren Agenten anzeigen")
+    al.add_argument("--no-builtin", action="store_true", help="Built-in Templates ausblenden")
+    al.add_argument("--no-user", action="store_true", help="Benutzerdefinierte Agenten ausblenden")
+    al.set_defaults(func=cmd_agents)
+
+    aa = agents_sub.add_parser("add", help="Einen benutzerdefinierten Agenten registrieren")
+    aa.add_argument("name", help="Agenten-Name")
+    aa.add_argument("path", help="Pfad zur Python-Datei des Agenten")
+    aa.add_argument("--description", "-d", default="", help="Beschreibung")
+    aa.add_argument("--policy", "-p", default="minimal", help="Standard-Policy (default: minimal)")
+    aa.add_argument("--max-steps", "-s", type=int, default=10, help="Maximale Schritte (default: 10)")
+    aa.add_argument("--tags", "-t", default="user", help="Komma-getrennte Tags (default: user)")
+    aa.add_argument("--force", "-f", action="store_true", help="Existierenden Agenten überschreiben")
+    aa.set_defaults(func=cmd_agents)
+
+    ar = agents_sub.add_parser("remove", help="Einen benutzerdefinierten Agenten entfernen")
+    ar.add_argument("name", help="Agenten-Name")
+    ar.set_defaults(func=cmd_agents)
+
+    arun = agents_sub.add_parser("run", help="Einen einzelnen Agenten ausführen")
+    arun.add_argument("name", help="Agenten-Name")
+    arun.add_argument("task", nargs="?", default="", help="Aufgabe für den Agenten")
+    arun.add_argument("-m", "--model", help="Modellanbieter (simulated, echo, anthropic, …)")
+    arun.add_argument("-t", "--timeout", type=float, help="Wanduhr-Stopp in Sekunden")
+    arun.set_defaults(func=cmd_agents)
+
+    asw = agents_sub.add_parser("swarm", help="Mehrere Agenten nacheinander mit derselben Aufgabe ausführen")
+    asw.add_argument("names", help="Komma-getrennte Agenten-Namen (z. B. researcher,coder)")
+    asw.add_argument("task", nargs="?", default="", help="Aufgabe für alle Agenten")
+    asw.add_argument("-m", "--model", help="Modellanbieter (simulated, echo, anthropic, …)")
+    asw.add_argument("-t", "--timeout", type=float, help="Wanduhr-Stopp in Sekunden")
+    asw.set_defaults(func=cmd_agents)
+
+    ai = agents_sub.add_parser("init", help="Built-in Agenten-Templates in ein Verzeichnis kopieren")
+    ai.add_argument("dir", nargs="?", default="agents", help="Zielverzeichnis (default: agents/)")
+    ai.set_defaults(func=cmd_agents)
+
     return parser
+
+
+# --------------------------------------------------------------------- agents
+def cmd_agents(args: argparse.Namespace) -> int:
+    """Verwaltet Agenten (list, add, remove, run, swarm, init)."""
+    sub = args.agent_command
+    registry = agent_registry_mod.registry
+
+    if sub == "list":
+        return agent_registry_mod.cli_list(
+            builtin=not args.no_builtin, user=not args.no_user
+        )
+
+    if sub == "add":
+        return agent_registry_mod.cli_add(
+            name=args.name,
+            pfad=args.path,
+            description=args.description,
+            policy=args.policy,
+            max_steps=args.max_steps,
+            tags=args.tags,
+            force=args.force,
+        )
+
+    if sub == "remove":
+        return agent_registry_mod.cli_remove(args.name)
+
+    if sub == "run":
+        return _run_single_agent(args)
+
+    if sub == "swarm":
+        return _run_swarm(args)
+
+    if sub == "init":
+        return agent_registry_mod.cli_init_templates(args.dir)
+
+    print(style.error(f"Unbekannter agents-Unterbefehl: {sub}"), file=sys.stderr)
+    return 2
+
+
+def _run_single_agent(args: argparse.Namespace) -> int:
+    """Führt einen einzelnen registrierten Agenten aus."""
+    from agoris import style
+    from .launcher import run_agent
+    from .audit import AuditLog
+    from .policy import Policy
+
+    name = args.name
+    eintrag = agent_registry_mod.registry.get(name)
+    if not eintrag:
+        print(style.error(f"Agent '{name}' nicht gefunden."))
+        print(style.info(f"Verfügbar: {', '.join(agent_registry_mod.registry.available_names()) or '(keine)'}"))
+        return 2
+
+    pfad = eintrag.path
+    if not os.path.isfile(pfad):
+        print(style.error(f"Agenten-Datei nicht gefunden: {pfad}"))
+        return 2
+
+    policy = Policy.load(eintrag.policy)
+    aufgabe = args.task or "Erledige die zugewiesene Aufgabe im Arbeitsverzeichnis."
+
+    run_dir = cli._new_run_dir(f"agent-{name}")
+    paar = _lade_pq_paar()
+    audit = AuditLog(os.path.join(run_dir, "audit.jsonl"), echo=True, pq_paar=paar)
+
+    print(style.header(f"Agent '{name}' starten (Policy: {policy.name})"))
+    print(style.info(f"Aufgabe: {aufgabe[:120]}{'...' if len(aufgabe) > 120 else ''}"))
+    print(style.info(f"Ordner: {run_dir}"))
+    print(style.dim_text("-" * 64))
+
+    result = run_agent(
+        aufgabe,
+        policy,
+        run_dir,
+        audit=audit,
+        model_provider=args.model,
+        wall_timeout=args.timeout,
+        custom_agent=pfad,
+    )
+    audit.close()
+
+    print(style.dim_text("-" * 64))
+    stopped_style = style.success if result.stopped == "finish" else style.error
+    print(f"Ende: {stopped_style(result.stopped)}  |  {result.seconds}s  |  {len(result.tool_calls)} Werkzeugaufrufe")
+    print(f"Antwort: {style.info(result.answer[:300] or '(leer)')}")
+    if result.files:
+        print(style.info(f"Dateien ({len(result.files)}) in {os.path.join(run_dir, 'ausgabe')}"))
+        for datei in result.files:
+            print(f"  {os.path.relpath(datei, run_dir)}  ({os.path.getsize(datei)} B)")
+
+    daten = report_mod.run_report(result, policy, audit.path, True)
+    report_mod.write(os.path.join(run_dir, "bericht.md"), report_mod.to_markdown(daten, True))
+    print(style.info(f"Bericht: {os.path.join(run_dir, 'bericht.md')}"))
+    return 0
+
+
+def _run_swarm(args: argparse.Namespace) -> int:
+    """Führt mehrere Agenten nacheinander mit derselben Aufgabe aus (Swarm)."""
+    from agoris import style
+    from .launcher import run_agent
+    from .audit import AuditLog
+    from .policy import Policy
+
+    namen = [n.strip() for n in args.names.split(",") if n.strip()]
+    if not namen:
+        print(style.error("Keine Agenten angegeben. Beispiel: agents swarm researcher,coder 'Aufgabe'"))
+        return 2
+
+    unkannt = [n for n in namen if not agent_registry_mod.registry.get(n)]
+    if unkannt:
+        print(style.error(f"Unbekannte Agenten: {', '.join(unkannt)}"))
+        print(style.info(f"Verfügbar: {', '.join(agent_registry_mod.registry.available_names()) or '(keine)'}"))
+        return 2
+
+    aufgabe = args.task or "Erledige die zugewiesene Aufgabe im Arbeitsverzeichnis."
+    print(style.header(f"Swarm: {len(namen)} Agenten, Aufgabe: {aufgabe[:60]}..."))
+    print(style.dim_text("-" * 64))
+
+    overall_ok = True
+    for name in namen:
+        eintrag = agent_registry_mod.registry.get(name)
+        policy = Policy.load(eintrag.policy)
+        run_dir = cli._new_run_dir(f"swarm-{name}")
+        paar = _lade_pq_paar()
+        audit = AuditLog(os.path.join(run_dir, "audit.jsonl"), echo=False, pq_paar=paar)
+
+        print(style.info(f"\n>>> Agent '{name}' (Policy: {policy.name})"))
+        result = run_agent(
+            aufgabe,
+            policy,
+            run_dir,
+            audit=audit,
+            model_provider=args.model,
+            wall_timeout=args.timeout,
+            custom_agent=eintrag.path,
+        )
+        audit.close()
+
+        ok = result.stopped == "finish"
+        overall_ok = overall_ok and ok
+        stopped_style = style.success if ok else style.error
+        print(f"     Ende: {stopped_style(result.stopped)}  |  {result.seconds}s  |  {len(result.tool_calls)} Werkzeugaufrufe")
+        print(f"     Antwort: {style.info(result.answer[:200] or '(leer)')}")
+
+    print()
+    print(style.dim_text("-" * 64))
+    print(style.success(f"Swarm abgeschlossen: {len(namen)} Agenten, alle OK: {overall_ok}"))
+    return 0 if overall_ok else 1
+
 
 def start_cmd(args: argparse.Namespace = None) -> int:
     print(style.header("Starting AGORIS interactive menu..."))

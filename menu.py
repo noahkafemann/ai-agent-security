@@ -25,6 +25,7 @@ from agoris.launcher import run_snippet
 from agoris.audit import AuditLog
 from agoris import style
 from agoris.autotune import Autotuner
+from agoris import agent_registry as agent_registry_mod
 
 
 def frage(text, standard=""):
@@ -98,6 +99,13 @@ def show_menu():
     print(style.menu_number(9) + style.menu_label("Sandbox gegen Agenten testen") + "   " + style.menu_desc("(test)"))
     print(style.menu_number(10) + style.menu_label("Benutzerdefinierten Agenten ausführen") + "   " + style.menu_desc("(Python-Datei)"))
     print(style.menu_number(11) + style.menu_label("Externen Agenten testen") + "   " + style.menu_desc("(OpenCode/Bionic/…)"))
+    print()
+
+    print(style.section("Agenten-Registry"))
+    print(style.menu_number(15) + style.menu_label("Alle Agenten anzeigen") + "   " + style.menu_desc("(agents list)"))
+    print(style.menu_number(16) + style.menu_label("Eigenen Agenten registrieren") + "   " + style.menu_desc("(agents add)"))
+    print(style.menu_number(17) + style.menu_label("Built-in Templates kopieren") + "   " + style.menu_desc("(agents init)"))
+    print(style.menu_number(18) + style.menu_label("Swarm: mehrere Agenten nacheinander") + "   " + style.menu_desc("(agents swarm)"))
     print()
 
     print(style.section("Auto-Tuning & Post-Quantum"))
@@ -267,6 +275,42 @@ def main():
         elif choice == "14":
             cmd = frage(style.info("Befehl (generate|status): "), "status")
             run_command(["pq-key", cmd])
+        elif choice == "15":
+            run_command(["agents", "list"])
+        elif choice == "16":
+            name = frage(style.info("Agenten-Name: "))
+            if not name:
+                print(style.warning("Kein Name angegeben."))
+                frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
+                continue
+            pfad = frage(style.info("Pfad zur Python-Datei: "))
+            if not pfad:
+                print(style.warning("Kein Pfad angegeben."))
+                frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
+                continue
+            beschreibung = frage(style.info("Beschreibung (optional): "), "")
+            policy = frage(style.info("Policy (default: minimal): "), "minimal")
+            max_steps = frage(style.info("Max-Schritte (default: 10): "), "10")
+            try:
+                max_steps_int = int(max_steps)
+            except ValueError:
+                max_steps_int = 10
+            args = ["agents", "add", name, pfad, "--description", beschreibung, "--policy", policy, "--max-steps", str(max_steps_int)]
+            run_command(args)
+        elif choice == "17":
+            ziel = frage(style.info("Zielverzeichnis (default: agents/): "), "agents")
+            run_command(["agents", "init", ziel])
+        elif choice == "18":
+            namen = frage(style.info("Agenten-Namen (kommagetrennt, z. B. researcher,coder): "))
+            if not namen:
+                print(style.warning("Keine Agenten angegeben."))
+                frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))
+                continue
+            task = frage(style.info("Aufgabe für alle Agenten: "))
+            args = ["agents", "swarm", namen]
+            if task:
+                args.append(task)
+            run_command(args)
         else:
             print(style.warning("Ungültige Auswahl. Bitte erneut versuchen."))
         frage(style.dim_text("\nDrücke Enter, um zum Menü zurückzukehren..."))

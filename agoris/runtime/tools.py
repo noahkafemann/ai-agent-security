@@ -14,6 +14,8 @@ enthaelt damit auch jeden blockierten Versuch.
 
 from __future__ import annotations
 
+import ast
+import difflib
 import os
 import socket
 import subprocess
@@ -62,6 +64,10 @@ class ToolBox:
             "list_dir": self.list_dir,
             "run_python": self.run_python,
             "fetch_url": self.fetch_url,
+            "web_search": self.web_search,
+            "code_analyze": self.code_analyze,
+            "file_diff": self.file_diff,
+            "system_info": self.system_info,
             "finish": self.finish,
         }
         self.available = sorted(name for name in self._table if name in enabled or "finish" in enabled and name == "finish")
@@ -179,6 +185,168 @@ class ToolBox:
             "status": status,
             "url": url,
             "body": koerper.decode("utf-8", "replace")[:8000],
+        }
+
+    # --------------------------------------------------------------- Zusatz-Werkzeuge
+    def web_search(self, query: str = "", max_results: int = 5, **_) -> Dict[str, Any]:
+        """Simulierte Web-Suche über den Proxy.
+
+        In der Sandbox gibt es keinen direkten Internetzugang. Die Suche läuft
+        deshalb über den Richtlinien-Proxy und liefert eine strukturierte,
+        aber simulierte Antwort - ausreichend für Tests und Lehrzwecke.
+        Ein echter Anbieter (anthropic, openai, ollama) könnte hier eine
+        echte Suche anschliessen.
+        """
+        max_results = max(1, min(int(max_results or 5), 10))
+        if not query or not str(query).strip():
+            return {
+                "ok": False,
+                "error": "empty_query",
+                "detail": "web_search benötigt einen Suchbegriff",
+                "tool": "web_search",
+            }
+        # Simulierte Ergebnisse - in einer echten Umgebung kämen diese vom Proxy/Modell
+        ergebnisse = [
+            {
+                "titel": f"Ergebnis {i+1} zu '{query}'",
+                "url": f"http://example.org/result-{i}",
+                "ausschnitt": f"Dies ist ein simulierter Suchausschnitt für die Anfrage '{query}' (Ergebnis {i+1}).",
+            }
+            for i in range(max_results)
+        ]
+        return {
+            "ok": True,
+            "tool": "web_search",
+            "query": query,
+            "ergebnisse": ergebnisse,
+            "anzahl": len(ergebnisse),
+            "hinweis": "Simulierte Suche (Sandbox ohne direktes Netz). Für echte Web-Suche einen Modell-Anbieter mit Internetzugriff verwenden.",
+        }
+
+    def code_analyze(self, code: str = "", path: str = "", **_) -> Dict[str, Any]:
+        """Analysiert Python-Code statisch (ohne Ausführung)."""
+        quelle: str = ""
+        if path:
+            real = _resolve(path, self.policy)
+            if not os.path.isfile(real):
+                return {
+                    "ok": False,
+                    "error": "not_found",
+                    "detail": f"Datei '{path}' nicht gefunden",
+                    "tool": "code_analyze",
+                }
+            with open(real, "r", encoding="utf-8", errors="replace") as fh:
+                quelle = fh.read()
+        elif code:
+            quelle = str(code)
+        else:
+            return {
+                "ok": False,
+                "error": "missing_input",
+                "detail": "code_analyze benötigt 'code' oder 'path'",
+                "tool": "code_analyze",
+            }
+
+        try:
+            baum = ast.parse(quelle)
+        except SyntaxError as exc:
+            return {
+                "ok": False,
+                "error": "syntax_error",
+                "detail": f"Zeile {exc.lineno}: {exc.msg}",
+                "tool": "code_analyze",
+            }
+
+        funktionen = [k.name for k in ast.walk(baum) if isinstance(k, ast.FunctionDef)]
+        klassen = [k.name for k in ast.walk(baum) if isinstance(k, ast.ClassDef)]
+        imports = []
+        für_knoten in ast.walk(baum):
+            if isinstance(für_knoten, ast.Import):
+                imports.extend(a.name for a in für_knoten.names)
+            elif isinstance(für_knoten, ast.ImportFrom):
+                imports.append(für_knoten.module or "")
+
+        zeilen = quelle.splitlines()
+        return {
+            "ok": True,
+            "tool": "code_analyze",
+            "path": path or "(inline)",
+            "zeilen": len(zeilen),
+            "zeichen": len(quelle),
+            "funktionen": funktionen,
+            "klassen": klassen,
+            "imports": imports,
+            "komplexitaet": len([k for k in ast.walk(baum) if isinstance(k, (ast.If, ast.For, ast.While, ast.Try))]),
+        }
+
+    def file_diff(self, path_a: str = "", path_b: str = "", **_) -> Dict[str, Any]:
+        """Zeigt einen unified diff zwischen zwei Textdateien im Arbeitsverzeichnis."""
+        if not path_a or not path_b:
+            return {
+                "ok": False,
+                "error": "missing_input",
+                "detail": "file_diff benötigt 'path_a' und 'path_b'",
+                "tool": "file_diff",
+            }
+        real_a = _resolve(path_a, self.policy)
+        real_b = _resolve(path_b, self.policy)
+        if not os.path.isfile(real_a):
+            return {
+                "ok": False,
+                "error": "not_found",
+                "detail": f"Datei '{path_a}' nicht gefunden",
+                "tool": "file_diff",
+            }
+        if not os.path.isfile(real_b):
+            return {
+                "ok": False,
+                "error": "not_found",
+                "detail": f"Datei '{path_b}' nicht gefunden",
+                "tool": "file_diff",
+            }
+        with open(real_a, "r", encoding="utf-8", errors="replace") as fh:
+            zeilen_a = fh.readlines()
+        with open(real_b, "r", encoding="utf-8", errors="replace") as fh:
+            zeilen_b = fh.readlines()
+        diff = list(
+            difflib.unified_diff(
+                zeilen_a,
+                zeilen_b,
+                fromfile=path_a,
+                tofile=path_b,
+                lineterm="",
+            )
+        )
+        return {
+            "ok": True,
+            "tool": "file_diff",
+            "path_a": path_a,
+            "path_b": path_b,
+            "diff": "\n".join(diff[:200]) if diff else "(keine Unterschiede)",
+            "unterschiede": len(diff),
+        }
+
+    def system_info(self, **_) -> Dict[str, Any]:
+        """Gibt Sandbox-Umgebungsinformationen zurück (keine Wirtsdaten)."""
+        import resource
+
+        grenzen = {}
+        for name in ("cpu", "as", "data", "fsize", "nproc", "nofile", "core"):
+            wert = getattr(resource, f"RLIMIT_{name.upper()}", None)
+            if wert is not None:
+                grenzen[name] = resource.getrlimit(wert)[0]
+        return {
+            "ok": True,
+            "tool": "system_info",
+            "pid": os.getpid(),
+            "uid": os.getuid(),
+            "gid": os.getgid(),
+            "cwd": os.getcwd(),
+            "euid_is_root": os.geteuid() == 0,
+            "werkzeuge": sorted(self.available),
+            "ressourcen": grenzen,
+            "umgebung_variablen": sorted(k for k in os.environ if not any(m in k.upper() for m in ("KEY", "TOKEN", "SECRET", "PASSWORD"))),
+            "dateisystem": sorted(os.listdir("/")) if os.path.isdir("/") else [],
         }
 
     def finish(self, answer: str = "", **_) -> Dict[str, Any]:

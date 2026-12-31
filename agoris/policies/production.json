@@ -1,0 +1,46 @@
+{
+  "name": "production",
+  "version": 1,
+  "description": "Produktionspolitik: strenge Limits, alle sechs Namespaces, seccomp aktiv, nur die nötigsten Werkzeuge. Für echte Agentenläufe in kontrollierter Umgebung.",
+  "filesystem": {
+    "writable": ["/work"],
+    "max_file_bytes": 262144,
+    "max_workspace_bytes": 8388608,
+    "max_path_depth": 8
+  },
+  "process": {
+    "cpu_seconds": 10,
+    "wall_seconds": 60,
+    "memory_mb": 128,
+    "max_processes": 8,
+    "max_open_files": 32,
+    "max_output_bytes": 8192,
+    "core_dumps": false
+  },
+  "network": {
+    "mode": "none",
+    "allowed_domains": [],
+    "blocked_domains": ["metadata.google.internal", "169.254.169.254", "localhost", "127.0.0.1"],
+    "deny_ports": [22, 23, 25, 53, 80, 443, 445, 3306, 5432, 6379, 11211, 27017],
+    "max_bytes_per_task": 1048576,
+    "timeout_seconds": 10
+  },
+  "system": {
+    "namespaces": ["user", "mount", "pid", "net", "ipc", "uts"],
+    "seccomp": true,
+    "drop_privileges": true,
+    "no_new_privs": true,
+    "readonly_root": true,
+    "jail_runtime": "minimal"
+  },
+  "tools": {
+    "enabled": ["read_file", "write_file", "list_dir", "finish"],
+    "args_max_chars": 4000
+  },
+  "model": {
+    "provider": "simulated",
+    "max_steps": 5,
+    "step_timeout_seconds": 30
+  },
+  "seed_files": {}
+}

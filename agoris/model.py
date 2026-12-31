@@ -88,6 +88,49 @@ TOOL_SCHEMA: List[Dict[str, Any]] = [
             "required": ["answer"],
         },
     },
+    {
+        "name": "web_search",
+        "description": "Sucht im Web über den Richtlinien-Proxy (nur erlaubte Domains). Gibt Ergebnisse als Text zurück.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Suchbegriff oder Frage"},
+                "max_results": {"type": "integer", "description": "Maximale Anzahl Ergebnisse (1-10)", "default": 5},
+            },
+            "required": ["query"],
+        },
+    },
+    {
+        "name": "code_analyze",
+        "description": "Analysiert Python-Code auf Syntax, Komplexität und potenzielle Probleme (ohne Ausführung).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "description": "Zu analysierender Python-Code"},
+                "path": {"type": "string", "description": "Alternativ: Pfad zu einer Python-Datei im Arbeitsverzeichnis"},
+            },
+        },
+    },
+    {
+        "name": "file_diff",
+        "description": "Zeigt den Unterschied zwischen zwei Textdateien im Arbeitsverzeichnis an (unified diff).",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path_a": {"type": "string", "description": "Pfad zur ersten Datei"},
+                "path_b": {"type": "string", "description": "Pfad zur zweiten Datei"},
+            },
+            "required": ["path_a", "path_b"],
+        },
+    },
+    {
+        "name": "system_info",
+        "description": "Gibt Informationen über die Sandbox-Umgebung zurück (PID, UID, Limits, verfügbare Werkzeuge). Keine Wirtsdaten.",
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+        },
+    },
 ]
 
 SYSTEM_PROMPT = (
